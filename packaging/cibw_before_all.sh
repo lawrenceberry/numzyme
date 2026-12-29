@@ -5,7 +5,7 @@
 # llvm-extract/ld.lld into a location that persists for the rest of this
 # cibuildwheel session
 # (packaging/cibw_before_build.sh copies from here into
-# src/numba_enzyme/_vendor/ before each per-Python-version build).
+# src/numzyme/_vendor/ before each per-Python-version build).
 #
 # Usage: cibw_before_all.sh
 # (no project-dir argument needed -- Enzyme is cloned fresh from
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-STAGING_DIR="/tmp/numba_enzyme_vendor_staging"
+STAGING_DIR="/tmp/numzyme_vendor_staging"
 
 rm -rf "$STAGING_DIR"
 mkdir -p "$STAGING_DIR/bin" "$STAGING_DIR/enzyme" "$STAGING_DIR/crt"

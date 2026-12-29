@@ -7,13 +7,13 @@ caches the built `.so` files on disk.
 
 See Also
 --------
-numba_enzyme.runtime.load : Loads the `BuiltKernel` this module produces.
-numba_enzyme.core.grad : Public API built on top of this module.
+numzyme.runtime.load : Loads the `BuiltKernel` this module produces.
+numzyme.core.grad : Public API built on top of this module.
 
 Examples
 --------
->>> from numba_enzyme.build import build
->>> from numba_enzyme.types import Float64
+>>> from numzyme.build import build
+>>> from numzyme.types import Float64
 >>> def f(x: Float64) -> Float64:
 ...     return x * x
 >>> build(f).n_args  # doctest: +SKIP
@@ -30,12 +30,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from numba_enzyme.driver import synthesise
-from numba_enzyme.lowering import ArgSpec, lower
-from numba_enzyme.toolchain import get_toolchain
+from numzyme.driver import synthesise
+from numzyme.lowering import ArgSpec, lower
+from numzyme.toolchain import get_toolchain
 
-_CACHE_DIR_ENV_VAR = "NUMBA_ENZYME_CACHE_DIR"
-_DEFAULT_CACHE_DIR = Path.home() / ".cache" / "numba_enzyme"
+_CACHE_DIR_ENV_VAR = "NUMZYME_CACHE_DIR"
+_DEFAULT_CACHE_DIR = Path.home() / ".cache" / "numzyme"
 
 
 @dataclass(frozen=True)
@@ -67,8 +67,8 @@ class BuiltKernel:
 
     Examples
     --------
-    >>> from numba_enzyme.build import build
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.build import build
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> build(f).from_cache  # doctest: +SKIP
@@ -89,8 +89,8 @@ def _cache_dir() -> Path:
     """
     Path in which the cached shared-objects are stored.
 
-    Defaults to `~/.cache/numba_enzyme`, overridable via the
-    `NUMBA_ENZYME_CACHE_DIR` environment variable.
+    Defaults to `~/.cache/numzyme`, overridable via the
+    `NUMZYME_CACHE_DIR` environment variable.
 
     Returns
     -------
@@ -99,9 +99,9 @@ def _cache_dir() -> Path:
 
     Examples
     --------
-    >>> from numba_enzyme.build import _cache_dir
+    >>> from numzyme.build import _cache_dir
     >>> _cache_dir()  # doctest: +SKIP
-    PosixPath('/home/user/.cache/numba_enzyme')
+    PosixPath('/home/user/.cache/numzyme')
     """
     override = os.environ.get(_CACHE_DIR_ENV_VAR)
     return Path(override) if override else _DEFAULT_CACHE_DIR
@@ -122,12 +122,12 @@ def _toolchain_fingerprint() -> str:
 
     See Also
     --------
-    numba_enzyme.toolchain.get_toolchain : Resolves the tools fingerprinted
+    numzyme.toolchain.get_toolchain : Resolves the tools fingerprinted
         here.
 
     Examples
     --------
-    >>> from numba_enzyme.build import _toolchain_fingerprint
+    >>> from numzyme.build import _toolchain_fingerprint
     >>> _toolchain_fingerprint()  # doctest: +SKIP
     '/usr/bin/clang-15:...|/usr/bin/llvm-link-15:...'
     """
@@ -159,8 +159,8 @@ def _cache_key(func: Callable, arg_types=None) -> str:
 
     Examples
     --------
-    >>> from numba_enzyme.build import _cache_key
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.build import _cache_key
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> len(_cache_key(f))  # doctest: +SKIP
@@ -203,7 +203,7 @@ def _locate_runtime_libs() -> list[Path]:
 
     Examples
     --------
-    >>> from numba_enzyme.build import _locate_runtime_libs
+    >>> from numzyme.build import _locate_runtime_libs
     >>> any(p.name.startswith("libc.so") for p in _locate_runtime_libs())
     True
     """
@@ -231,7 +231,7 @@ def build(func: Callable, arg_types=None) -> BuiltKernel:
     ----------
     func : callable
         A Python function whose parameters and return value are each
-        annotated with a `numba_enzyme.types` class, unless `arg_types` is
+        annotated with a `numzyme.types` class, unless `arg_types` is
         given.
     arg_types : tuple of numba.core.types.Type, optional
         Concrete argument types to build for instead of the annotations. The
@@ -246,12 +246,12 @@ def build(func: Callable, arg_types=None) -> BuiltKernel:
     See Also
     --------
     BuiltKernel : The result this function returns.
-    numba_enzyme.runtime.load : Loads the result into Python callables.
+    numzyme.runtime.load : Loads the result into Python callables.
 
     Examples
     --------
-    >>> from numba_enzyme.build import build
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.build import build
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> build(f).path.suffix  # doctest: +SKIP

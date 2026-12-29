@@ -1,8 +1,8 @@
 """
 Build forward sweeps that link into compiled kernels.
 
-The plain-Numba backend (:mod:`numba_enzyme.njit`) and the numba.hip backend
-(:mod:`numba_enzyme.hip`) both differentiate a function whose arguments are
+The plain-Numba backend (:mod:`numzyme.njit`) and the numba.hip backend
+(:mod:`numzyme.hip`) both differentiate a function whose arguments are
 real scalars and contiguous 1-D arrays, and both hand the caller a function
 that compiled code calls. This module holds what they share:
 
@@ -44,11 +44,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from numba_enzyme.toolchain import _DEV_VENDOR_DIR, _PLUGIN_PATH_ENV_VAR, _VENDOR_DIR
+from numzyme.toolchain import _DEV_VENDOR_DIR, _PLUGIN_PATH_ENV_VAR, _VENDOR_DIR
 
-TOOLS_ENV_VAR = "NUMBA_ENZYME_TOOLS"
-KEEP_ENV_VAR = "NUMBA_ENZYME_KEEP"
-PREPASSES_ENV_VAR = "NUMBA_ENZYME_PREPASSES"
+TOOLS_ENV_VAR = "NUMZYME_TOOLS"
+KEEP_ENV_VAR = "NUMZYME_KEEP"
+PREPASSES_ENV_VAR = "NUMZYME_PREPASSES"
 _TOOL_NAMES = ("opt", "llvm-link", "llvm-extract")
 _PLUGIN_NAMES = ("LLVMEnzyme-15.dylib", "LLVMEnzyme-15.so")
 
@@ -164,11 +164,11 @@ def find_tools() -> Tools:
     """
     Find the LLVM 15 tools and the Enzyme plugin.
 
-    The places are tried in this order: ``$NUMBA_ENZYME_TOOLS``, a directory
+    The places are tried in this order: ``$NUMZYME_TOOLS``, a directory
     holding them, and nothing else when it is set; the ``_vendor`` directory
     of an installed wheel; the development toolchain of a source checkout;
     ``opt-15``, ``llvm-link-15`` and ``llvm-extract-15`` on ``PATH`` with the
-    plugin at ``$NUMBA_ENZYME_PLUGIN_PATH``.
+    plugin at ``$NUMZYME_PLUGIN_PATH``.
 
     Returns
     -------
@@ -192,7 +192,7 @@ def find_tools() -> Tools:
         return tools
     tried: list[str] = []
     for vendor, origin in (
-        (_VENDOR_DIR, "the numba-enzyme-cuda wheel"),
+        (_VENDOR_DIR, "the numzyme wheel"),
         (_DEV_VENDOR_DIR, "the development toolchain"),
     ):
         tools, _ = _tools_under(vendor, origin)
@@ -286,7 +286,7 @@ def check_tools(found: Tools) -> None:
     EnzymeUnavailable
         If ``opt`` does not run, rejects the plugin, or is not LLVM 15.
     """
-    with tempfile.TemporaryDirectory(prefix="numba-enzyme-") as work:
+    with tempfile.TemporaryDirectory(prefix="numzyme-") as work:
         empty = Path(work) / "empty.ll"
         empty.write_text("")
         try:
@@ -423,7 +423,7 @@ class Work:
     Provide a scratch directory for one build's IR files.
 
     The directory is removed afterwards, or kept under
-    ``$NUMBA_ENZYME_KEEP`` when that names a directory.
+    ``$NUMZYME_KEEP`` when that names a directory.
 
     Parameters
     ----------
@@ -439,7 +439,7 @@ class Work:
             self.path.mkdir(parents=True, exist_ok=True)
             self._temporary = None
         else:
-            self._temporary = tempfile.TemporaryDirectory(prefix="numba-enzyme-")
+            self._temporary = tempfile.TemporaryDirectory(prefix="numzyme-")
             self.path = Path(self._temporary.name)
 
     def __enter__(self) -> Path:

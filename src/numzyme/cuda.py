@@ -33,12 +33,12 @@ import llvmlite
 import numba as nb
 from llvmlite import ir
 
-from numba_enzyme.build import _cache_dir, _toolchain_fingerprint
-from numba_enzyme.toolchain import get_toolchain
+from numzyme.build import _cache_dir, _toolchain_fingerprint
+from numzyme.toolchain import get_toolchain
 
-_CUDA_CC_ENV_VAR = "NUMBA_ENZYME_CUDA_CC"
+_CUDA_CC_ENV_VAR = "NUMZYME_CUDA_CC"
 _CUDA_CACHE_SCHEMA = 10
-_PREPASSES_ENV_VAR = "NUMBA_ENZYME_CUDA_PREPASSES"
+_PREPASSES_ENV_VAR = "NUMZYME_CUDA_PREPASSES"
 _DEFAULT_PREPASSES = "default<O3>,function(sroa,instcombine)"
 _PREPASS_FLAGS = (
     # libNVVM's LLVM 7 reader knows no vector reductions, and a callback
@@ -75,7 +75,7 @@ def _prepasses() -> str:
     ``llvm.smax`` that reader does not know. The vectorizers are off for the
     same reason, and the unroll threshold is raised so that loops with
     constant trip counts unroll whatever their body size (``_PREPASS_FLAGS``).
-    The pipeline is the ``opt -passes=`` syntax; ``NUMBA_ENZYME_CUDA_PREPASSES``
+    The pipeline is the ``opt -passes=`` syntax; ``NUMZYME_CUDA_PREPASSES``
     overrides it, and ``none`` (or empty) hands Enzyme the primal as lowered.
 
     Returns
@@ -275,7 +275,7 @@ def _cuda_imports():
     except (ImportError, AttributeError) as exc:
         raise CUDAEnzymeError(
             "CUDA differentiation requires numba-cuda-mlir >= 0.5.1; "
-            "install numba-enzyme-cuda[cuda]"
+            "install numzyme[cuda]"
         ) from exc
     return {
         "cuda": cuda,
@@ -303,7 +303,7 @@ def _annotation_type(annotation, cuda_types=None):
     Parameters
     ----------
     annotation : object
-        Numba type or callable `numba_enzyme.types` annotation.
+        Numba type or callable `numzyme.types` annotation.
     cuda_types : module, optional
         Numba-CUDA-MLIR type module, imported lazily when omitted.
 
@@ -334,7 +334,7 @@ def _annotation_type(annotation, cuda_types=None):
         result = annotation()
     except TypeError as exc:
         raise CUDAEnzymeError(
-            f"annotation {annotation!r} is not a Numba or numba_enzyme type"
+            f"annotation {annotation!r} is not a Numba or numzyme type"
         ) from exc
     converted = type_by_name.get(str(result))
     if converted is None:
@@ -1020,7 +1020,7 @@ def synthesise_cuda(
     """
 
     requested = _normalise_modes(modes)
-    module = ir.Module(name="numba_enzyme_cuda_driver")
+    module = ir.Module(name="numzyme_cuda_driver")
     module.triple, module.data_layout = _target_lines(kernel.ir)
     shape = _primal_shape(kernel.return_type)
     _validate_modes_for_shape(requested, shape)
@@ -1084,7 +1084,7 @@ def synthesise_cuda(
         """
         extras = [scalar_type] if weighted else []
         generated = tuple(
-            f"numba_enzyme_{stem}_{symbol_suffix}_{index}" for index in range(n_args)
+            f"numzyme_{stem}_{symbol_suffix}_{index}" for index in range(n_args)
         )
         for component, symbol in enumerate(generated):
             entry_fn = ir.Function(
@@ -1123,7 +1123,7 @@ def synthesise_cuda(
             ir.FunctionType(scalar_type, [i8p], var_arg=True),
             name="__enzyme_fwddiff",
         )
-        jvp_symbol = f"numba_enzyme_jvp_{symbol_suffix}"
+        jvp_symbol = f"numzyme_jvp_{symbol_suffix}"
         jvp_fn = ir.Function(
             module,
             ir.FunctionType(scalar_type, [scalar_type] * (2 * n_args)),
@@ -1342,7 +1342,7 @@ def _synthesise_cuda_tuple(
         fn = ir.Function(
             module,
             ir.FunctionType(scalar_type, [scalar_type] * (count + outputs)),
-            name=f"numba_enzyme_scalarised_{symbol_suffix}",
+            name=f"numzyme_scalarised_{symbol_suffix}",
         )
         fn.linkage = "internal"
         body = ir.IRBuilder(fn.append_basic_block("entry"))
@@ -1498,7 +1498,7 @@ def _synthesise_cuda_tuple(
         inner = ir.Function(
             module,
             ir.FunctionType(result_type, [scalar_type] * (2 * level_args)),
-            name=f"numba_enzyme_level{position}_{symbol_suffix}",
+            name=f"numzyme_level{position}_{symbol_suffix}",
         )
         if stage == "endpoints":
             # An earlier Enzyme run already turned this level into a real
@@ -1535,7 +1535,7 @@ def _synthesise_cuda_tuple(
         # directional derivative, however many outputs the primal has. A
         # Jacobian column is the special case of a unit direction, so a caller
         # that wants J @ v pays one sweep rather than one per column.
-        symbol = f"numba_enzyme_jvp_{symbol_suffix}"
+        symbol = f"numzyme_jvp_{symbol_suffix}"
         per_sweep = len(level_params) // n_parameters
         entry_fn, (tangent_out, *arguments) = _declare_entry_point(
             module,
@@ -1575,7 +1575,7 @@ def _synthesise_cuda_tuple(
 
     if "jacfwd" in requested:
         # (jacobian, <level arguments>): one forward sweep per column.
-        symbol = f"numba_enzyme_jacfwd_{symbol_suffix}"
+        symbol = f"numzyme_jacfwd_{symbol_suffix}"
         entry_fn, (jac, *arguments) = _declare_entry_point(
             module, symbol, [("array", "jac", 2), *level_params]
         )
@@ -1589,7 +1589,7 @@ def _synthesise_cuda_tuple(
 
     if "vjp" in requested:
         # (cotangent, gradient, <level arguments>).
-        symbol = f"numba_enzyme_vjp_{symbol_suffix}"
+        symbol = f"numzyme_vjp_{symbol_suffix}"
         rank = 2 if n_dirs > 1 else 1
         entry_fn, (cotangent, gradient, *arguments) = _declare_entry_point(
             module,
@@ -1644,7 +1644,7 @@ def _synthesise_cuda_tuple(
 
     if "jacrev" in requested:
         # (jacobian, <level arguments>): one reverse sweep per output row.
-        symbol = f"numba_enzyme_jacrev_{symbol_suffix}"
+        symbol = f"numzyme_jacrev_{symbol_suffix}"
         entry_fn, (jac, *arguments) = _declare_entry_point(
             module, symbol, [("array", "jac", 2), *level_params]
         )
@@ -2086,7 +2086,7 @@ def _divisions_as_powers(
         nonlocal count
         indent, result, flags, ty, numerator, divisor = match.groups()
         used.add(ty)
-        reciprocal = f"%numba_enzyme_reciprocal.{count}"
+        reciprocal = f"%numzyme_reciprocal.{count}"
         count += 1
         return (
             f"{indent}{reciprocal} = call{flags} {ty} @{power[ty]}"
@@ -2160,8 +2160,8 @@ def _powers_as_reciprocals(llvm_ir: str, power: str = "__nv_powf?") -> str:
     def reciprocal(match):
         nonlocal count
         indent, result, ty, base, power = match.groups()
-        inverse = f"%numba_enzyme_inverse.{count}"
-        square = f"%numba_enzyme_inverse_squared.{count}"
+        inverse = f"%numzyme_inverse.{count}"
+        square = f"%numzyme_inverse_squared.{count}"
         count += 1
         divide = f"fdiv {ty} 1.000000e+00, {base}"
         if power == "1":
@@ -2572,7 +2572,7 @@ def load_cuda(built: CUDABuiltKernel) -> CUDADifferentiable:
         # Generated with a fixed arity so the MLIR frontend sees ordinary calls
         # and tuple construction rather than *args or a comprehension.
         implementations[mode] = _fixed_arity_function(
-            f"_{mode}", parameters, body, namespace, f"<numba-enzyme-{mode}>"
+            f"_{mode}", parameters, body, namespace, f"<numzyme-{mode}>"
         )
 
     return CUDADifferentiable(
@@ -2870,14 +2870,14 @@ def lazy_cuda_derivative(func, mode, signature=None, cc=None, depth=1):
         parameters,
         "raise RuntimeError('CUDA derivatives are device callables')",
         {},
-        f"<numba-enzyme-lazy-{mode}>",
+        f"<numzyme-lazy-{mode}>",
     )
     resolver = _fixed_arity_function(
         f"_resolve_{mode}",
         parameters,
         f"return _resolve(({', '.join(names)},))",
         {"_resolve": resolve},
-        f"<numba-enzyme-lazy-{mode}-resolver>",
+        f"<numzyme-lazy-{mode}-resolver>",
     )
     extending.overload(
         placeholder,
@@ -2886,9 +2886,9 @@ def lazy_cuda_derivative(func, mode, signature=None, cc=None, depth=1):
     )(resolver)
     placeholder.__name__ = f"{mode}_{primal_name}"
     placeholder.__qualname__ = placeholder.__name__
-    placeholder._numba_enzyme_primal = func
-    placeholder._numba_enzyme_mode = mode
-    placeholder._numba_enzyme_depth = depth
+    placeholder._numzyme_primal = func
+    placeholder._numzyme_mode = mode
+    placeholder._numzyme_depth = depth
     return placeholder
 
 

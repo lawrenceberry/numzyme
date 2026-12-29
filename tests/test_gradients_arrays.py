@@ -13,9 +13,9 @@ analysis.
 import numpy as np
 import pytest
 
-from numba_enzyme.build import build
-from numba_enzyme.runtime import load
-from numba_enzyme.types import Array1D, Float64
+from numzyme.build import build
+from numzyme.runtime import load
+from numzyme.types import Array1D, Float64
 
 
 def sum_of_squares(x: Array1D(Float64)) -> Float64:
@@ -56,7 +56,7 @@ def _central_diff_array(func, x, h=1e-6):
 
 @pytest.fixture(autouse=True)
 def _isolated_cache(tmp_path, monkeypatch):
-    monkeypatch.setenv("NUMBA_ENZYME_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("NUMZYME_CACHE_DIR", str(tmp_path))
 
 
 @pytest.mark.parametrize("func", _ARRAY_CASES)

@@ -15,7 +15,7 @@ import textwrap
 
 import pytest
 
-from numba_enzyme import hip, inkernel
+from numzyme import hip, inkernel
 
 ARCH = "gfx1100"
 
@@ -180,7 +180,7 @@ for module in (compiler, dispatcher):
     module.get_current_device = lambda: Device()
 codegen.devices.get_context = lambda *args, **kwargs: Context()
 
-from numba_enzyme import inkernel, jvp
+from numzyme import inkernel, jvp
 
 
 @hip.jit(device=True)

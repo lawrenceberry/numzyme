@@ -9,12 +9,12 @@ system-installed, ``PATH``-resolved tools.
 
 See Also
 --------
-numba_enzyme.build.build : Uses these tools to compile
+numzyme.build.build : Uses these tools to compile
     a differentiated kernel.
 
 Examples
 --------
->>> from numba_enzyme.toolchain import get_toolchain
+>>> from numzyme.toolchain import get_toolchain
 >>> toolchain = get_toolchain()  # doctest: +SKIP
 >>> toolchain.clang.name  # doctest: +SKIP
 'clang-15'
@@ -28,7 +28,7 @@ from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_PLUGIN_PATH = _REPO_ROOT / "enzyme-build" / "Enzyme" / "LLVMEnzyme-15.so"
-_PLUGIN_PATH_ENV_VAR = "NUMBA_ENZYME_PLUGIN_PATH"
+_PLUGIN_PATH_ENV_VAR = "NUMZYME_PLUGIN_PATH"
 _VENDOR_DIR = Path(__file__).resolve().parent / "_vendor"
 _DEV_VENDOR_DIR = _REPO_ROOT / ".dev-toolchain" / "wheel" / "numba_enzyme" / "_vendor"
 
@@ -47,7 +47,7 @@ class ToolchainError(RuntimeError):
 
     Examples
     --------
-    >>> from numba_enzyme.toolchain import ToolchainError, get_toolchain
+    >>> from numzyme.toolchain import ToolchainError, get_toolchain
     >>> try:
     ...     get_toolchain()
     ... except ToolchainError as exc:
@@ -79,7 +79,7 @@ class Toolchain:
 
     Examples
     --------
-    >>> from numba_enzyme.toolchain import get_toolchain
+    >>> from numzyme.toolchain import get_toolchain
     >>> get_toolchain().opt.name  # doctest: +SKIP
     'opt-15'
     """
@@ -108,7 +108,7 @@ def _which(name: str) -> Path | None:
 
     Examples
     --------
-    >>> from numba_enzyme.toolchain import _which
+    >>> from numzyme.toolchain import _which
     >>> _which("arbitrary-tool") is None
     True
     """
@@ -158,7 +158,7 @@ def _resolve_vendored() -> Toolchain | None:
 
     Examples
     --------
-    >>> from numba_enzyme.toolchain import _resolve_vendored
+    >>> from numzyme.toolchain import _resolve_vendored
     >>> _resolve_vendored() is None  # doctest: +SKIP
     True
     """
@@ -199,7 +199,7 @@ def _resolve_system() -> tuple[Toolchain | None, list[str]]:
 
     Examples
     --------
-    >>> from numba_enzyme.toolchain import _resolve_system
+    >>> from numzyme.toolchain import _resolve_system
     >>> _resolve_system()  # doctest: +SKIP
     (Toolchain(clang=..., llvm_link=..., opt=..., enzyme_plugin=...), [])
     """
@@ -249,7 +249,7 @@ def get_toolchain() -> Toolchain:
     built wheel, then the repository's bootstrapped ``.dev-toolchain``. It
     finally falls back to ``clang-15``/``llvm-link-15``/``opt-15`` on ``PATH``
     and the standalone Enzyme plugin relative to the repository root
-    (configurable via ``NUMBA_ENZYME_PLUGIN_PATH``). The result is cached after
+    (configurable via ``NUMZYME_PLUGIN_PATH``). The result is cached after
     the first successful call.
 
     Returns
@@ -269,7 +269,7 @@ def get_toolchain() -> Toolchain:
 
     Examples
     --------
-    >>> from numba_enzyme.toolchain import get_toolchain
+    >>> from numzyme.toolchain import get_toolchain
     >>> get_toolchain()  # doctest: +SKIP
     Toolchain(clang=..., llvm_link=..., opt=..., enzyme_plugin=...)
 

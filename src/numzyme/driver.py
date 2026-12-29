@@ -8,16 +8,16 @@ forward-mode entries.
 
 See Also
 --------
-numba_enzyme.lowering.lower : Produces the `LoweredKernel` this module
+numzyme.lowering.lower : Produces the `LoweredKernel` this module
     consumes.
-numba_enzyme.build.build : Links and compiles the module this module
+numzyme.build.build : Links and compiles the module this module
     produces.
 
 Examples
 --------
->>> from numba_enzyme.driver import synthesise
->>> from numba_enzyme.lowering import lower
->>> from numba_enzyme.types import Float64
+>>> from numzyme.driver import synthesise
+>>> from numzyme.lowering import lower
+>>> from numzyme.types import Float64
 >>> def f(x: Float64) -> Float64:
 ...     return x * x
 >>> synthesise(lower(f)).vjp_symbol  # doctest: +SKIP
@@ -28,7 +28,7 @@ from dataclasses import dataclass
 
 from llvmlite import ir
 
-from numba_enzyme.lowering import ArgSpec, LoweredKernel
+from numzyme.lowering import ArgSpec, LoweredKernel
 
 _EXCINFO_STRUCT = ir.LiteralStructType(
     [
@@ -75,7 +75,7 @@ def _ir_type_from_str(type_str: str) -> ir.Type:
 
     Examples
     --------
-    >>> from numba_enzyme.driver import _ir_type_from_str
+    >>> from numzyme.driver import _ir_type_from_str
     >>> str(_ir_type_from_str("i8*"))
     'i8*'
     """
@@ -108,9 +108,9 @@ class SynthesisedDriver:
 
     Examples
     --------
-    >>> from numba_enzyme.driver import synthesise
-    >>> from numba_enzyme.lowering import lower
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.driver import synthesise
+    >>> from numzyme.lowering import lower
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> synthesise(lower(f)).jvp_symbol  # doctest: +SKIP
@@ -130,7 +130,7 @@ def _target_lines(kernel_ir: str) -> tuple[str, str]:
     ----------
     kernel_ir : str
         The kernel's LLVM IR text emitted by
-        `numba_enzyme.lowering.lower`.
+        `numzyme.lowering.lower`.
 
     Returns
     -------
@@ -141,9 +141,9 @@ def _target_lines(kernel_ir: str) -> tuple[str, str]:
 
     Examples
     --------
-    >>> from numba_enzyme.driver import _target_lines
-    >>> from numba_enzyme.lowering import lower
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.driver import _target_lines
+    >>> from numzyme.lowering import lower
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> _target_lines(lower(f).ir)  # doctest: +SKIP
@@ -165,7 +165,7 @@ class _Primal:
 
     Attributes
     ----------
-    kernel : numba_enzyme.lowering.LoweredKernel
+    kernel : numzyme.lowering.LoweredKernel
         The lowered primal being differentiated.
     module : llvmlite.ir.Module
         Module the entry points are emitted into.
@@ -208,7 +208,7 @@ def _array_param_group(prefix: str, spec: ArgSpec) -> list:
     ----------
     prefix : str
         Name of the logical argument this group belongs to, e.g. ``"x0"``.
-    spec : numba_enzyme.lowering.ArgSpec
+    spec : numzyme.lowering.ArgSpec
         Specification of an argument of `array` kind.
 
     Returns
@@ -234,7 +234,7 @@ def _argument_params(kernel: LoweredKernel, forward: bool) -> list:
 
     Parameters
     ----------
-    kernel : numba_enzyme.lowering.LoweredKernel
+    kernel : numzyme.lowering.LoweredKernel
         The lowered primal being differentiated.
     forward : bool
         Whether the entry point is forward mode, which pairs every scalar
@@ -567,7 +567,7 @@ def _primal_for(kernel: LoweredKernel) -> _Primal:
 
     Parameters
     ----------
-    kernel : numba_enzyme.lowering.LoweredKernel
+    kernel : numzyme.lowering.LoweredKernel
         The validated, compiled kernel to differentiate.
 
     Returns
@@ -584,7 +584,7 @@ def _primal_for(kernel: LoweredKernel) -> _Primal:
         else ir.ArrayType(scalar_type, kernel.n_outputs)
     )
 
-    module = ir.Module(name="numba_enzyme_driver")
+    module = ir.Module(name="numzyme_driver")
     module.triple, module.data_layout = _target_lines(kernel.ir)
 
     kernel_fn = ir.Function(
@@ -621,7 +621,7 @@ def synthesise(kernel: LoweredKernel) -> SynthesisedDriver:
 
     Parameters
     ----------
-    kernel : numba_enzyme.lowering.LoweredKernel
+    kernel : numzyme.lowering.LoweredKernel
         The validated, compiled kernel to differentiate.
 
     Returns
@@ -633,14 +633,14 @@ def synthesise(kernel: LoweredKernel) -> SynthesisedDriver:
     See Also
     --------
     SynthesisedDriver : The result this function returns.
-    numba_enzyme.lowering.lower : Produces the `kernel` this function
+    numzyme.lowering.lower : Produces the `kernel` this function
         consumes.
 
     Examples
     --------
-    >>> from numba_enzyme.driver import synthesise
-    >>> from numba_enzyme.lowering import lower
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.driver import synthesise
+    >>> from numzyme.lowering import lower
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> synthesise(lower(f)).vjp_symbol  # doctest: +SKIP
@@ -665,7 +665,7 @@ def synthesise_forward(kernel: LoweredKernel) -> SynthesisedDriver:
 
     Parameters
     ----------
-    kernel : numba_enzyme.lowering.LoweredKernel
+    kernel : numzyme.lowering.LoweredKernel
         The validated, compiled kernel to differentiate.
 
     Returns
@@ -680,9 +680,9 @@ def synthesise_forward(kernel: LoweredKernel) -> SynthesisedDriver:
 
     Examples
     --------
-    >>> from numba_enzyme.driver import synthesise_forward
-    >>> from numba_enzyme.lowering import lower
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.driver import synthesise_forward
+    >>> from numzyme.lowering import lower
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> synthesise_forward(lower(f)).vjp_symbol is None  # doctest: +SKIP

@@ -19,4 +19,4 @@ bk/
 # the directory is missing -- so a wheel built from an sdist that excludes
 # _vendor/ still comes out complete. Ignoring it keeps `git status` readable
 # and the 237 MB un-committable.
-src/numba_enzyme/_vendor/
+src/numzyme/_vendor/

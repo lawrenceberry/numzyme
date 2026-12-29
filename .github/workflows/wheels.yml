@@ -22,19 +22,19 @@ jobs:
         with:
           context: .
           file: packaging/Dockerfile.manylinux
-          tags: numba-enzyme-manylinux:latest
+          tags: numzyme-manylinux:latest
           push: false
           load: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Save image for later jobs
-        run: docker save numba-enzyme-manylinux:latest -o /tmp/numba-enzyme-manylinux.tar
+        run: docker save numzyme-manylinux:latest -o /tmp/numzyme-manylinux.tar
 
       - uses: actions/upload-artifact@v4
         with:
           name: manylinux-image
-          path: /tmp/numba-enzyme-manylinux.tar
+          path: /tmp/numzyme-manylinux.tar
           retention-days: 1
 
   build-wheels:
@@ -50,14 +50,14 @@ jobs:
           path: /tmp
 
       - name: Load manylinux image
-        run: docker load -i /tmp/numba-enzyme-manylinux.tar
+        run: docker load -i /tmp/numzyme-manylinux.tar
 
       # Pinned to the exact version (4.1.1) for cp39-cp39
       # compatibility.
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.1.1
         env:
-          CIBW_MANYLINUX_X86_64_IMAGE: numba-enzyme-manylinux:latest
+          CIBW_MANYLINUX_X86_64_IMAGE: numzyme-manylinux:latest
 
       - uses: actions/upload-artifact@v4
         with:
@@ -74,7 +74,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: testpypi
-      url: https://test.pypi.org/p/numba-enzyme-cuda
+      url: https://test.pypi.org/p/numzyme
     permissions:
       id-token: write
     steps:
@@ -96,7 +96,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/numba-enzyme-cuda
+      url: https://pypi.org/p/numzyme
     permissions:
       id-token: write
     steps:

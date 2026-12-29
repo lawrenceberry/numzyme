@@ -1,7 +1,7 @@
 import math
 
-from numba_enzyme import differentiable
-from numba_enzyme.types import Float64
+from numzyme import differentiable
+from numzyme.types import Float64
 
 
 @differentiable

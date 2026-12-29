@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from numba_enzyme.toolchain import Toolchain, ToolchainError, get_toolchain
+from numzyme.toolchain import Toolchain, ToolchainError, get_toolchain
 
 
 def test_get_toolchain_resolves_existing_executables():
@@ -20,13 +20,11 @@ def test_get_toolchain_resolves_existing_executables():
 
 def test_missing_tool_raises_toolchain_error(monkeypatch):
     get_toolchain.cache_clear()
+    monkeypatch.setattr("numzyme.toolchain._VENDOR_DIR", Path("/nonexistent/vendor"))
     monkeypatch.setattr(
-        "numba_enzyme.toolchain._VENDOR_DIR", Path("/nonexistent/vendor")
+        "numzyme.toolchain._DEV_VENDOR_DIR", Path("/nonexistent/dev-vendor")
     )
-    monkeypatch.setattr(
-        "numba_enzyme.toolchain._DEV_VENDOR_DIR", Path("/nonexistent/dev-vendor")
-    )
-    monkeypatch.setattr("numba_enzyme.toolchain._which", lambda name: None)
+    monkeypatch.setattr("numzyme.toolchain._which", lambda name: None)
     with pytest.raises(ToolchainError, match="bootstrap_dev_toolchain.py"):
         get_toolchain()
     get_toolchain.cache_clear()
@@ -34,19 +32,15 @@ def test_missing_tool_raises_toolchain_error(monkeypatch):
 
 def test_plugin_path_override(monkeypatch, tmp_path):
     get_toolchain.cache_clear()
+    monkeypatch.setattr("numzyme.toolchain._VENDOR_DIR", tmp_path / "absent-vendor")
     monkeypatch.setattr(
-        "numba_enzyme.toolchain._VENDOR_DIR", tmp_path / "absent-vendor"
-    )
-    monkeypatch.setattr(
-        "numba_enzyme.toolchain._DEV_VENDOR_DIR", tmp_path / "absent-dev-vendor"
+        "numzyme.toolchain._DEV_VENDOR_DIR", tmp_path / "absent-dev-vendor"
     )
     fake_plugin = tmp_path / "LLVMEnzyme-15.so"
     fake_plugin.write_bytes(b"not a real plugin, just here for a stat check")
-    monkeypatch.setenv("NUMBA_ENZYME_PLUGIN_PATH", str(fake_plugin))
+    monkeypatch.setenv("NUMZYME_PLUGIN_PATH", str(fake_plugin))
     system_tools = _make_fake_system_tools(tmp_path)
-    monkeypatch.setattr(
-        "numba_enzyme.toolchain._which", lambda name: system_tools[name]
-    )
+    monkeypatch.setattr("numzyme.toolchain._which", lambda name: system_tools[name])
     tc = get_toolchain()
     assert tc.enzyme_plugin == fake_plugin
     get_toolchain.cache_clear()
@@ -80,7 +74,7 @@ def _make_fake_system_tools(tmp_path):
 def test_vendored_toolchain_is_preferred_when_present(monkeypatch, tmp_path):
     get_toolchain.cache_clear()
     vendor_dir = _make_fake_vendor_dir(tmp_path)
-    monkeypatch.setattr("numba_enzyme.toolchain._VENDOR_DIR", vendor_dir)
+    monkeypatch.setattr("numzyme.toolchain._VENDOR_DIR", vendor_dir)
 
     tc = get_toolchain()
     assert tc.clang == vendor_dir / "bin" / "clang"
@@ -95,8 +89,8 @@ def test_bootstrapped_development_toolchain_is_second_choice(monkeypatch, tmp_pa
     get_toolchain.cache_clear()
     absent_vendor = tmp_path / "absent-installed-vendor"
     development_vendor = _make_fake_vendor_dir(tmp_path / "development")
-    monkeypatch.setattr("numba_enzyme.toolchain._VENDOR_DIR", absent_vendor)
-    monkeypatch.setattr("numba_enzyme.toolchain._DEV_VENDOR_DIR", development_vendor)
+    monkeypatch.setattr("numzyme.toolchain._VENDOR_DIR", absent_vendor)
+    monkeypatch.setattr("numzyme.toolchain._DEV_VENDOR_DIR", development_vendor)
     monkeypatch.setenv("PATH", "/nonexistent")
 
     tc = get_toolchain()
@@ -108,15 +102,13 @@ def test_bootstrapped_development_toolchain_is_second_choice(monkeypatch, tmp_pa
 def test_falls_back_to_system_when_vendor_dir_absent(monkeypatch, tmp_path):
     get_toolchain.cache_clear()
     absent_dir = tmp_path / "does-not-exist"
-    monkeypatch.setattr("numba_enzyme.toolchain._VENDOR_DIR", absent_dir)
-    monkeypatch.setattr("numba_enzyme.toolchain._DEV_VENDOR_DIR", absent_dir)
+    monkeypatch.setattr("numzyme.toolchain._VENDOR_DIR", absent_dir)
+    monkeypatch.setattr("numzyme.toolchain._DEV_VENDOR_DIR", absent_dir)
     plugin = tmp_path / "LLVMEnzyme-15.so"
     plugin.write_bytes(b"plugin")
-    monkeypatch.setenv("NUMBA_ENZYME_PLUGIN_PATH", str(plugin))
+    monkeypatch.setenv("NUMZYME_PLUGIN_PATH", str(plugin))
     system_tools = _make_fake_system_tools(tmp_path)
-    monkeypatch.setattr(
-        "numba_enzyme.toolchain._which", lambda name: system_tools[name]
-    )
+    monkeypatch.setattr("numzyme.toolchain._which", lambda name: system_tools[name])
 
     tc = get_toolchain()
     assert tc.clang != absent_dir / "bin" / "clang"

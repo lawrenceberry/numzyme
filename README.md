@@ -1,16 +1,36 @@
-# numba-enzyme-cuda
+# numzyme
 
-Differentiate [Numba](https://numba.pydata.org/)-compiled Python functions via [Enzyme](https://enzyme.mit.edu/).
+numzyme is a fork of the [numba-enzyme](https://github.com/EnzymeAD/numba-enzyme)
+project, which Qruise GmbH originally developed and released under the Apache
+License 2.0 with LLVM Exceptions (see [License](#license)).
 
-This is the CUDA-enabled fork of [numba-enzyme](https://github.com/Qruise-ai/numba-enzyme),
-published under its own name because the upstream release carries no CUDA
-backend. It provides the same `numba_enzyme` import package, so it is a drop-in
-replacement -- and the two must not be installed side by side.
+It differentiates [Numba](https://numba.pydata.org/)-compiled Python functions
+via [Enzyme](https://enzyme.mit.edu/) on CPUs, NVIDIA GPUs and AMD GPUs.
+
+### What numzyme adds to numba-enzyme
+
+numba-enzyme provides `grad` and `jvp` for annotated functions that return one
+scalar, called from Python on the CPU. numzyme adds:
+
+* **NVIDIA GPUs.** All five transforms accept Numba-CUDA-MLIR device functions
+  and return device functions that kernels can call and inline.
+* **AMD GPUs.** `jvp` accepts `numba.hip` device functions.
+* **Calls from compiled CPU code.** `jvp` with a `signature` returns a function
+  for use inside `numba.njit` code.
+* **More transforms.** `vjp`, `jacfwd` and `jacrev` join `grad` and `jvp`.
+* **Tuple outputs.** Functions may return fixed-size homogeneous tuples.
+* **Higher derivatives.** `jvp` sweeps nest on GPUs and inside `numba.njit` code.
+* **Optional annotations.** Transforms infer scalar argument types from each call.
+* **Wider platform support.** Wheels run on Python 3.10 and on glibc 2.34.
+
+The import package is `numzyme`, and environment variables start with
+`NUMZYME_`. To migrate from `numba-enzyme-cuda`, replace `numba_enzyme` with
+`numzyme` in imports and `NUMBA_ENZYME_` with `NUMZYME_` in variable names.
 
 ## Install
 
 ```bash
-pip install numba-enzyme-cuda
+pip install numzyme
 ```
 
 ### Supported platforms
@@ -29,14 +49,14 @@ any of the other transforms below. No type annotations are needed: like a Numba
 values it is called with and compiles one specialization per distinct set of
 types, reusing it afterwards. Inferred arguments must be floating-point scalars.
 Alternatively, annotate every parameter and the return value with
-`numba_enzyme.types` to fix the types up front, in which case the function is
+`numzyme.types` to fix the types up front, in which case the function is
 compiled as soon as it is transformed and `grad`, `jvp` and `vjp` also accept
 array arguments. You can also decorate your function `f`
 with `@differentiable` to expose each operation as an attribute.
 
 ```python
-import math # import numpy as np
-from numba_enzyme import (
+import math  # import numpy as np
+from numzyme import (
     differentiable,
     grad,
     jacfwd,
@@ -44,30 +64,36 @@ from numba_enzyme import (
     jvp,
     vjp,
 )
-from numba_enzyme.types import Float64
+from numzyme.types import Float64
+
 
 def f(x, y):
     return x * y + math.cos(x * y)
     # alternatively, x * y + np.cos(x * y)
 
-grad(f)(1.0, 2.0)               # -> (df/dx, df/dy), compiled for float64 args
+
+grad(f)(1.0, 2.0)  # -> (df/dx, df/dy), compiled for float64 args
 jvp(f)((1.0, 2.0), (1.0, 0.0))  # -> directional derivative along (1.0, 0.0)
+
 
 def f_vec(x, y):
     return x * y, x * x + y
 
-jacfwd(f_vec)(1.0, 2.0)            # -> ((2.0, 1.0), (2.0, 1.0))
-jvp(f_vec)((1.0, 2.0), (1.0, 0.0)) # -> column 0, (2.0, 2.0)
-jacrev(f_vec)(1.0, 2.0)            # -> ((2.0, 1.0), (2.0, 1.0))
-vjp(f_vec)((1.0, 2.0), (0.0, 1.0)) # -> row 1, (2.0, 1.0)
+
+jacfwd(f_vec)(1.0, 2.0)  # -> ((2.0, 1.0), (2.0, 1.0))
+jvp(f_vec)((1.0, 2.0), (1.0, 0.0))  # -> column 0, (2.0, 2.0)
+jacrev(f_vec)(1.0, 2.0)  # -> ((2.0, 1.0), (2.0, 1.0))
+vjp(f_vec)((1.0, 2.0), (0.0, 1.0))  # -> row 1, (2.0, 1.0)
+
 
 @differentiable
 def g(x: Float64, y: Float64) -> Float64:  # annotations fix the types up front
     return x * y + math.cos(x * y)
     # alternatively, x * y + np.cos(x * y)
 
-g(1.0, 2.0)           # calls the original Python function directly
-g.grad(1.0, 2.0)      # reverse-mode gradient, built lazily on first access
+
+g(1.0, 2.0)  # calls the original Python function directly
+g.grad(1.0, 2.0)  # reverse-mode gradient, built lazily on first access
 g.jvp((1.0, 2.0), (1.0, 0.0))  # forward-mode JVP
 ```
 
@@ -96,7 +122,7 @@ use reverse mode, while `jacfwd` uses one forward sweep per input.
 Install the optional Numba-CUDA-MLIR integration and a CUDA toolkit:
 
 ```bash
-pip install 'numba-enzyme-cuda[cuda]'
+pip install 'numzyme[cuda]'
 ```
 
 An `@cuda.jit(device=True)` function can be differentiated on the host without
@@ -106,14 +132,17 @@ it:
 
 ```python
 from numba_cuda_mlir import cuda, types
-from numba_enzyme import grad, jvp
+from numzyme import grad, jvp
+
 
 @cuda.jit(device=True)
 def f(x, y):
     return x * y + x * x
 
+
 df = grad(f)
 jf = jvp(f)
+
 
 @cuda.jit
 def use_derivatives(xs, ys, gradients, directional_derivatives):
@@ -122,9 +151,7 @@ def use_derivatives(xs, ys, gradients, directional_derivatives):
         dx, dy = df(xs[i], ys[i])
         gradients[i, 0] = dx
         gradients[i, 1] = dy
-        directional_derivatives[i] = jf(
-            (xs[i], ys[i]), (1.0, 0.0)
-        )
+        directional_derivatives[i] = jf((xs[i], ys[i]), (1.0, 0.0))
 ```
 
 For CUDA, every transform specializes lazily from the concrete argument types
@@ -139,14 +166,17 @@ One forward sweep gives a whole Jacobian column:
 
 ```python
 import numba
-from numba_enzyme import jacfwd, jvp
+from numzyme import jacfwd, jvp
+
 
 @cuda.jit(device=True)
 def f_tuple(x, y):
     return (x * y, x * x + y)
 
+
 whole = jacfwd(f_tuple)
 sweep = jvp(f_tuple)
+
 
 @cuda.jit
 def use_jacfwd(xs, ys):
@@ -155,8 +185,8 @@ def use_jacfwd(xs, ys):
         column = cuda.local.array(2, numba.float64)
         jac = cuda.local.array((2, 2), numba.float64)
 
-        whole(jac, xs[i], ys[i])              # the whole matrix
-        sweep(column, xs[i], ys[i], 0.0, 1.0) # just column 1
+        whole(jac, xs[i], ys[i])  # the whole matrix
+        sweep(column, xs[i], ys[i], 0.0, 1.0)  # just column 1
 ```
 
 A `jvp` call takes the primal's arguments and then a direction set mirroring
@@ -177,9 +207,11 @@ being differentiated is the same flat-scalar one either way:
 ```python
 from numba_cuda_mlir import types
 
+
 @cuda.jit(device=True)
-def rhs(ys, t, ps):                        # 48 states, 1 parameter
+def rhs(ys, t, ps):  # 48 states, 1 parameter
     return (ys[0] * ps[0], ys[1] + t, ...)
+
 
 signature = types.UniTuple(types.float64, 48)(
     types.UniTuple(types.float64, 48), types.float64, types.UniTuple(types.float64, 1)
@@ -204,7 +236,7 @@ tuple arguments. As lowered, each such index carries a bounds check whose
 failure path is an atomic Enzyme refuses; the pipeline unrolls the
 constant-trip-count loops, folds the checks away and promotes the local
 arrays to scalars, so what Enzyme sees is the hand-unrolled callback. The
-pipeline is the `opt -passes=` syntax in `NUMBA_ENZYME_CUDA_PREPASSES`;
+pipeline is the `opt -passes=` syntax in `NUMZYME_CUDA_PREPASSES`;
 `none` disables it.
 
 `vjp` and `jacrev` accept either a scalar-returning or a tuple-returning
@@ -212,10 +244,11 @@ primal, and tell them apart by how many arguments the call passes. They use the
 same output-by-input Jacobian layout:
 
 ```python
-from numba_enzyme import jacrev, vjp
+from numzyme import jacrev, vjp
 
 reverse = jacrev(f_tuple)
 product = vjp(f_tuple)
+
 
 @cuda.jit
 def use_reverse(x, y, cotangent, jacobian, input_cotangent):
@@ -285,14 +318,17 @@ import math
 
 import numba
 from numba import types
-from numba_enzyme import jvp
+from numzyme import jvp
+
 
 def f(y, t, p):
     return (p[0] * y[0] * y[1], math.sin(t) * y[1])
 
+
 array = types.Array(types.float64, 1, "C")
 signature = types.UniTuple(types.float64, 2)(array, types.float64, array)
 tangent = jvp(f, signature=signature)
+
 
 @numba.njit
 def step(out, y, t, p, dy, dt, dp):
@@ -310,15 +346,15 @@ build starts when Numba types the first call.
 
 Enzyme cannot differentiate through Numba's allocator, so the build rejects
 functions that call `numpy.zeros`. For scratch space, use
-`numba_enzyme.njit.stack_array(size, dtype)`, which allocates on the caller's
+`numzyme.njit.stack_array(size, dtype)`, which allocates on the caller's
 stack. Numba must see `size` as a constant.
 
 The build needs `opt`, `llvm-link` and `llvm-extract` from LLVM 15 and the
 Enzyme plugin. These tools read the IR of numba 0.61 with llvmlite 0.44. The
-Linux wheel includes them. On other platforms, set `NUMBA_ENZYME_TOOLS` to a
+Linux wheel includes them. On other platforms, set `NUMZYME_TOOLS` to a
 directory with the tools in `bin` or `llvm15/bin`, and the plugin at the top
-level or in `enzyme` or `lib`. `numba_enzyme.inkernel.unavailable()` reports
-what is missing. Set `NUMBA_ENZYME_KEEP=dir` to keep the IR files of every
+level or in `enzyme` or `lib`. `numzyme.inkernel.unavailable()` reports
+what is missing. Set `NUMZYME_KEEP=dir` to keep the IR files of every
 build.
 
 ### AMD device functions
@@ -329,15 +365,17 @@ backend of ROCm's [hip-python](https://github.com/ROCm/hip-python):
 ```python
 from numba import hip
 
+
 @hip.jit(device=True)
 def f(y, t, p):
     return (p[0] * y[0] * y[1], math.sin(t) * y[1])
+
 
 tangent = jvp(f, signature=signature)  # called from device code, as above
 ```
 
 `numba.hip` lowers with llvmlite before it passes the IR to ROCm's LLVM, so
-the LLVM 15 tools can read it. `numba_enzyme` returns the sweep to the device
+the LLVM 15 tools can read it. `numzyme` returns the sweep to the device
 as bitcode, with maths calls to the device library and allocas in address
 space 5. `numba.hip` then links it into the calling kernel. `cc` sets the
 architecture, for example `gfx942`, and defaults to that of the current
@@ -361,7 +399,7 @@ uv run python packaging/bootstrap_dev_toolchain.py
 The toolchain is extracted into the ignored `.dev-toolchain/` directory and is
 discovered automatically. Most of it comes from upstream's released
 numba-enzyme wheel; `llvm-extract`, which that wheel predates, is fetched from
-LLVM's 15.0.6 release and checked against a pinned SHA-256. No no `PATH` or `NUMBA_ENZYME_PLUGIN_PATH` changes are
+LLVM's 15.0.6 release and checked against a pinned SHA-256. No no `PATH` or `NUMZYME_PLUGIN_PATH` changes are
 needed. The bootstrap is idempotent and accepts `--force` to refresh the
 toolchain. The development dependency set includes Numba-CUDA-MLIR's CUDA 12
 compiler/runtime components, so a host with a compatible NVIDIA driver can run
@@ -381,5 +419,13 @@ uv run pytest
 
 ## License
 
-Apache License 2.0 with LLVM Exceptions — see [LICENSE](LICENSE) and
-[NOTICE](NOTICE).
+numzyme keeps the license of numba-enzyme, the Apache License 2.0 with LLVM
+Exceptions. [LICENSE](LICENSE) holds the full text. The original
+[NOTICE](NOTICE) of numba-enzyme reads:
+
+> numba-enzyme
+>
+> Originally developed by Qruise GmbH (https://qruise.com).
+
+Lawrence Berry modified the original code to make numzyme. The git history
+records each change.

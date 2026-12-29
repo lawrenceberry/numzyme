@@ -7,9 +7,9 @@ import math
 
 import pytest
 
-from numba_enzyme.build import build
-from numba_enzyme.runtime import Differentiable, load
-from numba_enzyme.types import Float64
+from numzyme.build import build
+from numzyme.runtime import Differentiable, load
+from numzyme.types import Float64
 
 
 def f(x: Float64, y: Float64) -> Float64:
@@ -22,7 +22,7 @@ def f_vector(x: Float64, y: Float64) -> tuple[Float64, Float64]:
 
 @pytest.fixture(autouse=True)
 def _isolated_cache(tmp_path, monkeypatch):
-    monkeypatch.setenv("NUMBA_ENZYME_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("NUMZYME_CACHE_DIR", str(tmp_path))
 
 
 def test_load_derivatives_match_analytic():

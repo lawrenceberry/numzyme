@@ -2,18 +2,18 @@
 Lower a Python function to LLVM IR via Numba.
 
 Compiles a Python function to LLVM IR with Numba, using the function's
-own type annotations (:mod:`numba_enzyme.types` classes) to build the
+own type annotations (:mod:`numzyme.types` classes) to build the
 Numba signature.The recovered kernel's exact parameter types are validated
 against Numba's known ABI shape for use by driver synthesis.
 
 See Also
 --------
-numba_enzyme.driver.synthesise : Consumes the `LoweredKernel`.
+numzyme.driver.synthesise : Consumes the `LoweredKernel`.
 
 Examples
 --------
->>> from numba_enzyme.lowering import lower
->>> from numba_enzyme.types import Float64
+>>> from numzyme.lowering import lower
+>>> from numzyme.types import Float64
 >>> def f(x: Float64) -> Float64:
 ...     return x * x
 >>> lower(f).arg_types  # doctest: +SKIP
@@ -96,7 +96,7 @@ class LoweringError(RuntimeError):
 
     Examples
     --------
-    >>> from numba_enzyme.lowering import LoweringError, lower
+    >>> from numzyme.lowering import LoweringError, lower
     >>> def f(x):  # missing type annotations
     ...     return x
     >>> try:
@@ -140,7 +140,7 @@ class ArgSpec:
 
     Examples
     --------
-    >>> from numba_enzyme.lowering import ArgSpec
+    >>> from numzyme.lowering import ArgSpec
     >>> ArgSpec(kind="array", ndim=1, elem_llvm_type="double").n_fields
     7
     """
@@ -198,8 +198,8 @@ class LoweredKernel:
 
     Examples
     --------
-    >>> from numba_enzyme.lowering import lower
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.lowering import lower
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> lower(f).n_args  # doctest: +SKIP
@@ -217,12 +217,12 @@ class LoweredKernel:
 
 def _numba_type_of(annotation) -> nb.types.Type:
     """
-    Instantiate a `numba_enzyme.types` annotation to get its numba type.
+    Instantiate a `numzyme.types` annotation to get its numba type.
 
     Parameters
     ----------
     annotation : type
-        A `numba_enzyme.types` class, e.g. ``Float64``.
+        A `numzyme.types` class, e.g. ``Float64``.
 
     Returns
     -------
@@ -232,12 +232,12 @@ def _numba_type_of(annotation) -> nb.types.Type:
     Raises
     ------
     LoweringError
-        If `annotation` is not a callable `numba_enzyme.types`.
+        If `annotation` is not a callable `numzyme.types`.
 
     Examples
     --------
-    >>> from numba_enzyme.lowering import _numba_type_of
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.lowering import _numba_type_of
+    >>> from numzyme.types import Float64
     >>> _numba_type_of(Float64)
     float64
     """
@@ -245,7 +245,7 @@ def _numba_type_of(annotation) -> nb.types.Type:
         return annotation()
     except TypeError as exc:
         raise LoweringError(
-            f"annotation {annotation!r} is not a numba_enzyme.types type"
+            f"annotation {annotation!r} is not a numzyme.types type"
         ) from exc
 
 
@@ -256,7 +256,7 @@ def _llvm_scalar_type(numba_type: nb.types.Type) -> str:
     Parameters
     ----------
     numba_type : numba.core.types.Type
-        One of the scalar types `numba_enzyme.types` supports.
+        One of the scalar types `numzyme.types` supports.
 
     Returns
     -------
@@ -270,7 +270,7 @@ def _llvm_scalar_type(numba_type: nb.types.Type) -> str:
 
     Examples
     --------
-    >>> from numba_enzyme.lowering import _llvm_scalar_type
+    >>> from numzyme.lowering import _llvm_scalar_type
     >>> import numba as nb
     >>> _llvm_scalar_type(nb.types.float64)
     'double'
@@ -440,7 +440,7 @@ def _split_return_type(return_type) -> tuple[nb.types.Type, nb.types.Type, int]:
     Examples
     --------
     >>> import numba as nb
-    >>> from numba_enzyme.lowering import _split_return_type
+    >>> from numzyme.lowering import _split_return_type
     >>> _split_return_type(nb.types.UniTuple(nb.types.float64, 2))[2]
     2
     """
@@ -475,8 +475,8 @@ def is_annotated(func: Callable) -> bool:
 
     Examples
     --------
-    >>> from numba_enzyme.lowering import is_annotated
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.lowering import is_annotated
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> is_annotated(f), is_annotated(lambda x: x * x)
@@ -510,7 +510,7 @@ def _infer_return_type(func: Callable, arg_types: tuple) -> nb.types.Type:
     Examples
     --------
     >>> import numba as nb
-    >>> from numba_enzyme.lowering import _infer_return_type
+    >>> from numzyme.lowering import _infer_return_type
     >>> _infer_return_type(lambda x: (x, x), (nb.types.float32,))
     UniTuple(float32, 2)
     """
@@ -557,8 +557,8 @@ def lower(func: Callable, arg_types=None) -> LoweredKernel:
 
     Examples
     --------
-    >>> from numba_enzyme.lowering import lower
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.lowering import lower
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> lower(f).arg_types  # doctest: +SKIP

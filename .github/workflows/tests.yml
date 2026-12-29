@@ -1,5 +1,5 @@
 name: Tests
-# Runs the actual `numba_enzyme` test suite on every pull request.
+# Runs the actual `numzyme` test suite on every pull request.
 #
 # LLVM 15 is no longer served by apt.llvm.org for any *current*
 # Ubuntu/Debian codename (its supported window has moved on) --
@@ -9,7 +9,7 @@ name: Tests
 # Enzyme plugin itself is built at enzyme-build/ via
 # packaging/build_enzyme_plugin.sh, which is exactly where toolchain.py's
 # default resolution already looks -- matching how every dev box
-# is already set up, so no NUMBA_ENZYME_PLUGIN_PATH override is
+# is already set up, so no NUMZYME_PLUGIN_PATH override is
 # needed here either.
 
 on:

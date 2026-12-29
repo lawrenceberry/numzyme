@@ -6,14 +6,14 @@ import numpy as np
 import pytest
 from numba_cuda_mlir import cuda, types
 
-from numba_enzyme.core import (
+from numzyme.core import (
     grad,
     jacfwd,
     jacrev,
     jvp,
     vjp,
 )
-from numba_enzyme.cuda import (
+from numzyme.cuda import (
     CUDAEnzymeError,
     CUDALoweredKernel,
     _device_signatures,
@@ -28,7 +28,7 @@ from numba_enzyme.cuda import (
     is_cuda_device_function,
     synthesise_cuda,
 )
-from numba_enzyme.types import Float32, Float64
+from numzyme.types import Float32, Float64
 
 
 @cuda.jit(device=True)
@@ -60,9 +60,9 @@ def _central_diff(func, xs, h=1e-6):
 def _isolated_cache(tmp_path, monkeypatch):
     """Give every CUDA test a fresh derivative cache, like test_gradients.py."""
 
-    from numba_enzyme.cuda import _LOADED_CUDA_DERIVATIVES
+    from numzyme.cuda import _LOADED_CUDA_DERIVATIVES
 
-    monkeypatch.setenv("NUMBA_ENZYME_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("NUMZYME_CACHE_DIR", str(tmp_path))
     _LOADED_CUDA_DERIVATIVES.clear()
     yield
     _LOADED_CUDA_DERIVATIVES.clear()
@@ -121,15 +121,13 @@ def test_generated_driver_uses_scalar_c_abi_entry_points():
     driver = synthesise_cuda(kernel, "test")
 
     assert (
-        'define double @"numba_enzyme_grad_test_0"('
-        'double %"x0", double %"x1")' in driver.ir
+        'define double @"numzyme_grad_test_0"(double %"x0", double %"x1")' in driver.ir
     )
     assert (
-        'define double @"numba_enzyme_grad_test_1"('
-        'double %"x0", double %"x1")' in driver.ir
+        'define double @"numzyme_grad_test_1"(double %"x0", double %"x1")' in driver.ir
     )
     assert (
-        'define double @"numba_enzyme_jvp_test"('
+        'define double @"numzyme_jvp_test"('
         'double %"x0", double %"x1", double %"dx0", double %"dx1")' in driver.ir
     )
     assert "__enzyme_autodiff" in driver.ir
@@ -203,36 +201,46 @@ def test_nvvm_sanitizer_rewrites_optimiser_loop_guards():
         "declare i64 @llvm.smax.i64(i64, i64) #0\n"
         "declare i32 @llvm.umin.i32(i32, i32) #0\n"
     )
-    assert "freeze" not in sanitized and "llvm.smax" not in sanitized and "llvm.umin" not in sanitized
-    assert "%smax.cmp = icmp sgt i64 %jac_cols, 1\n  %smax = select i1 %smax.cmp, i64 %jac_cols, i64 1" in sanitized
+    assert (
+        "freeze" not in sanitized
+        and "llvm.smax" not in sanitized
+        and "llvm.umin" not in sanitized
+    )
+    assert (
+        "%smax.cmp = icmp sgt i64 %jac_cols, 1\n  %smax = select i1 %smax.cmp, i64 %jac_cols, i64 1"
+        in sanitized
+    )
     assert "%i = bitcast i64 %smax to i64" in sanitized
-    assert "%n.cmp = icmp ult i32 %a, 7\n  %n = select i1 %n.cmp, i32 %a, i32 7" in sanitized
+    assert (
+        "%n.cmp = icmp ult i32 %a, 7\n  %n = select i1 %n.cmp, i32 %a, i32 7"
+        in sanitized
+    )
 
 
 def test_core_returns_lazy_cuda_derivatives_without_compiling(monkeypatch):
     def fail_if_eager(*args, **kwargs):
         raise AssertionError("CUDA derivative was built eagerly")
 
-    monkeypatch.setattr("numba_enzyme.cuda.differentiate_cuda", fail_if_eager)
+    monkeypatch.setattr("numzyme.cuda.differentiate_cuda", fail_if_eager)
     df = grad(unannotated_device, cc=(8, 0))
     jf = jvp(unannotated_device, cc=(8, 0))
     vf = vjp(unannotated_device, cc=(8, 0))
     jr = jacrev(unannotated_device, cc=(8, 0))
 
-    assert df._numba_enzyme_primal is unannotated_device
-    assert df._numba_enzyme_mode == "grad"
-    assert jf._numba_enzyme_primal is unannotated_device
-    assert jf._numba_enzyme_mode == "jvp"
-    assert vf._numba_enzyme_mode == "vjp"
-    assert jr._numba_enzyme_mode == "jacrev"
+    assert df._numzyme_primal is unannotated_device
+    assert df._numzyme_mode == "grad"
+    assert jf._numzyme_primal is unannotated_device
+    assert jf._numzyme_mode == "jvp"
+    assert vf._numzyme_mode == "vjp"
+    assert jr._numzyme_mode == "jacrev"
 
     # Tuple-returning primals need no signature either; one only constrains.
     tuple_signature = types.UniTuple(types.float64, 2)(types.float64, types.float64)
     for builder in (jacfwd, jvp, vjp, jacrev):
         for options in ({}, {"signature": tuple_signature}):
             lazy = builder(tuple_device, cc=(8, 0), **options)
-            assert lazy._numba_enzyme_primal is tuple_device
-            assert lazy._numba_enzyme_mode == builder.__name__
+            assert lazy._numzyme_primal is tuple_device
+            assert lazy._numzyme_mode == builder.__name__
 
 
 @pytest.mark.parametrize("builder", [grad, jvp, jacfwd, vjp, jacrev])
@@ -262,14 +270,14 @@ def test_offline_cuda_pipeline_emits_linkable_lto_ir():
     # symbols inside it are checked by linking and running, not by inspection.
     assert built.code[:4] == b"\xedCN\x7f"
     assert built.path.suffix == ".ltoir"
-    assert df._numba_enzyme_mode == "grad"
-    assert jf._numba_enzyme_mode == "jvp"
+    assert df._numzyme_mode == "grad"
+    assert jf._numzyme_mode == "jvp"
 
 
 def test_scalar_reverse_apis_type_inside_device_code_offline():
     """Exercise lazy reverse overload resolution without requiring a GPU."""
 
-    from numba_enzyme.cuda import lower_cuda
+    from numzyme.cuda import lower_cuda
 
     product = vjp(unannotated_device, cc=(8, 0))
     whole = jacrev(unannotated_device, cc=(8, 0))
@@ -280,7 +288,7 @@ def test_scalar_reverse_apis_type_inside_device_code_offline():
             "    a, b = product((x, y), 2.0)\n"
             "    c, d = whole(x, y)\n"
             "    return a + b + c + d\n",
-            "<numba-enzyme-reverse-caller>",
+            "<numzyme-reverse-caller>",
             "exec",
         ),
         namespace,
@@ -406,7 +414,7 @@ def test_lazy_cuda_grad_specializes_for_each_call_site_type():
     np.testing.assert_allclose(out32.copy_to_host(), [5.5, 2.0])
     np.testing.assert_allclose(out64.copy_to_host(), [8.5, 3.0])
 
-    from numba_enzyme.cuda import _LOADED_CUDA_DERIVATIVES
+    from numzyme.cuda import _LOADED_CUDA_DERIVATIVES
 
     assert len(_LOADED_CUDA_DERIVATIVES) == 2
 
@@ -427,7 +435,7 @@ def test_synthesis_emits_only_the_requested_modes():
     )
 
     only_jvp = synthesise_cuda(kernel, "test", modes=("jvp",))
-    assert only_jvp.symbols == {"jvp": ("numba_enzyme_jvp_test",)}
+    assert only_jvp.symbols == {"jvp": ("numzyme_jvp_test",)}
     # Forward machinery only -- no reverse differentiation is requested.
     assert "__enzyme_autodiff" not in only_jvp.ir
     assert only_jvp.ir.count("__enzyme_fwddiff") == 2  # declare + one call
@@ -476,14 +484,14 @@ def test_derivative_cache_sees_through_a_closure():
 def test_internalise_primal_hides_it_from_the_linker():
     """Two derivatives of same-shaped primals must not define one symbol."""
 
-    from numba_enzyme.cuda import _internalise_primal
+    from numzyme.cuda import _internalise_primal
 
     linked = (
         'define double @"_Z1fdd"(double %"x", double %"y") #0 {\n'
         "entry:\n"
         '  ret double %"x"\n'
         "}\n"
-        'define double @"numba_enzyme_jvp_k"(double %"x") {\n'
+        'define double @"numzyme_jvp_k"(double %"x") {\n'
         '  ret double %"x"\n'
         "}\n"
     )
@@ -491,7 +499,7 @@ def test_internalise_primal_hides_it_from_the_linker():
 
     assert 'define internal double @"_Z1fdd"' in internalised
     # Only the primal; the entry point stays externally visible.
-    assert 'define double @"numba_enzyme_jvp_k"' in internalised
+    assert 'define double @"numzyme_jvp_k"' in internalised
 
     with pytest.raises(CUDAEnzymeError, match="exactly one definition"):
         _internalise_primal(linked, "_Z1gdd")
@@ -520,7 +528,7 @@ def test_tuple_and_scalar_modes_cannot_share_a_build():
 def test_forward_jacobian_modes_are_never_implied_by_the_default():
     """The default primal shape is scalar-return, so jacfwd is opt-in."""
 
-    from numba_enzyme.cuda import _normalise_modes
+    from numzyme.cuda import _normalise_modes
 
     assert _normalise_modes(None) == {"grad", "jvp"}
     assert _normalise_modes(("jacfwd",)) == frozenset({"jacfwd"})
@@ -565,17 +573,15 @@ def test_tuple_reverse_signatures_and_driver_shapes():
     )
     driver = synthesise_cuda(kernel, "test", modes=("vjp", "jacrev"))
     assert driver.symbols == {
-        "vjp": ("numba_enzyme_vjp_test",),
-        "jacrev": ("numba_enzyme_jacrev_test",),
+        "vjp": ("numzyme_vjp_test",),
+        "jacrev": ("numzyme_jacrev_test",),
     }
     assert "__enzyme_fwddiff" not in driver.ir
     assert driver.ir.count("__enzyme_autodiff") == 3  # declaration + two calls
     # The reverse sweeps differentiate the internal scalarisation, not the
     # primal, and only the buffers the caller reads back cross the entry point.
-    assert 'define internal double @"numba_enzyme_scalarised_test"' in driver.ir
-    assert (
-        'define void @"numba_enzyme_vjp_test"(i8* %"cotangent_allocated"' in driver.ir
-    )
+    assert 'define internal double @"numzyme_scalarised_test"' in driver.ir
+    assert 'define void @"numzyme_vjp_test"(i8* %"cotangent_allocated"' in driver.ir
 
 
 def test_offline_tuple_reverse_pipeline_emits_linkable_lto_ir():
@@ -591,23 +597,23 @@ def test_offline_tuple_reverse_pipeline_emits_linkable_lto_ir():
     )
     assert built.code[:4] == b"\xedCN\x7f"
     assert built.shape == "tuple"
-    assert built.symbols["vjp"][0].startswith("numba_enzyme_vjp_")
-    assert built.symbols["jacrev"][0].startswith("numba_enzyme_jacrev_")
+    assert built.symbols["vjp"][0].startswith("numzyme_vjp_")
+    assert built.symbols["jacrev"][0].startswith("numzyme_jacrev_")
 
 
 def test_offline_tuple_pipeline_types_inside_device_code():
     """Build the forward tuple markers, then type every call shape lazily."""
 
     _require_numba_cuda_mlir_compiler()
-    from numba_enzyme.cuda import lower_cuda
+    from numzyme.cuda import lower_cuda
 
     signature = types.UniTuple(types.float64, 2)(types.float64, types.float64)
     built = build_cuda(
         tuple_device, signature=signature, cc=(8, 0), modes=("jacfwd", "jvp")
     )
     assert built.code[:4] == b"\xedCN\x7f"
-    assert built.symbols["jacfwd"][0].startswith("numba_enzyme_jacfwd_")
-    assert built.symbols["jvp"][0].startswith("numba_enzyme_jvp_")
+    assert built.symbols["jacfwd"][0].startswith("numzyme_jacfwd_")
+    assert built.symbols["jvp"][0].startswith("numzyme_jvp_")
 
     whole = jacfwd(tuple_device, cc=(8, 0))
     sweep = jvp(tuple_device, cc=(8, 0))
@@ -637,7 +643,7 @@ def test_lazy_cuda_call_shape_errors_name_the_mismatch():
     """A call matching the wrong primal shape, or neither, says which."""
 
     _require_numba_cuda_mlir_compiler()
-    from numba_enzyme.cuda import lower_cuda
+    from numzyme.cuda import lower_cuda
 
     scalar_only = grad(tuple_device, cc=(8, 0))
     either = jacrev(annotated_device, cc=(8, 0))
@@ -812,7 +818,7 @@ def test_tuple_externals_are_named_from_the_cache_key():
     """The external behind a tuple implementation has a reproducible symbol."""
 
     _require_numba_cuda_mlir_compiler()
-    from numba_enzyme.cuda import differentiate_cuda
+    from numzyme.cuda import differentiate_cuda
 
     signature = types.UniTuple(types.float64, 2)(types.float64, types.float64)
     built = differentiate_cuda(
@@ -820,7 +826,7 @@ def test_tuple_externals_are_named_from_the_cache_key():
     )
     external = built.externals["jvp"]
 
-    assert external.name.startswith("numba_enzyme_jvp_")
+    assert external.name.startswith("numzyme_jvp_")
     again = differentiate_cuda(
         tuple_device, signature=signature, cc=(8, 0), modes=("jvp",)
     )
@@ -1000,7 +1006,7 @@ _TUPLE_ARGUMENT_SIGNATURE = types.UniTuple(types.float64, 2)(
 
 
 def test_argument_widths_and_flat_count():
-    from numba_enzyme.cuda import _argument_widths, _flat_argument_count
+    from numzyme.cuda import _argument_widths, _flat_argument_count
 
     args = _TUPLE_ARGUMENT_SIGNATURE.args
     assert _argument_widths(args) == (2, None, 1)
@@ -1058,7 +1064,7 @@ def test_tuple_argument_driver_takes_arrays_not_a_scalar_per_element():
     # tangent memref, ys memref, the loose scalar t, ps memref, then a
     # direction set shaped exactly like those three arguments.
     assert (
-        'define void @"numba_enzyme_jvp_test"('
+        'define void @"numzyme_jvp_test"('
         'i8* %"tangent_allocated", i8* %"tangent_aligned", i64 %"tangent_offset", '
         'i64 %"tangent_size", i64 %"tangent_stride", '
         'i8* %"x0_allocated", i8* %"x0_aligned", i64 %"x0_offset", '
@@ -1119,7 +1125,7 @@ def test_tuple_argument_derivative_executes_on_device():
 
 def test_a_tuple_argument_call_must_pass_an_array():
     _require_numba_cuda_mlir_compiler()
-    from numba_enzyme.cuda import lower_cuda
+    from numzyme.cuda import lower_cuda
 
     sweep = jvp(tuple_argument_device, signature=_TUPLE_ARGUMENT_SIGNATURE, cc=(8, 0))
 
@@ -1142,7 +1148,7 @@ def test_a_nested_primal_is_found_under_its_qualified_name():
     """Numba-CUDA-MLIR mangles the qualname, which is not a closure's __name__."""
 
     _require_numba_cuda_mlir_compiler()
-    from numba_enzyme.cuda import lower_cuda
+    from numzyme.cuda import lower_cuda
 
     def make():
         def nested(x, y):
@@ -1191,7 +1197,7 @@ def test_tuple_jvp_is_the_jacobian_applied_to_a_direction():
 def test_prepasses_default_and_override(monkeypatch):
     """The pre-Enzyme pipeline defaults to O3, can be replaced, and keys the cache."""
 
-    from numba_enzyme.cuda import _DEFAULT_PREPASSES, _PREPASSES_ENV_VAR, _prepasses
+    from numzyme.cuda import _DEFAULT_PREPASSES, _PREPASSES_ENV_VAR, _prepasses
 
     monkeypatch.delenv(_PREPASSES_ENV_VAR, raising=False)
     assert _prepasses() == _DEFAULT_PREPASSES
@@ -1201,12 +1207,16 @@ def test_prepasses_default_and_override(monkeypatch):
         monkeypatch.setenv(_PREPASSES_ENV_VAR, off)
         assert _prepasses() == ""
 
-    from numba_enzyme.cuda import _cuda_cache_key
+    from numzyme.cuda import _cuda_cache_key
 
     def key():
         return _cuda_cache_key(
-            tuple_device, (types.float64, types.float64), types.UniTuple(types.float64, 2),
-            (8, 9), frozenset({"jvp"}), "; ir",
+            tuple_device,
+            (types.float64, types.float64),
+            types.UniTuple(types.float64, 2),
+            (8, 9),
+            frozenset({"jvp"}),
+            "; ir",
         )
 
     monkeypatch.setenv(_PREPASSES_ENV_VAR, "none")
@@ -1262,7 +1272,9 @@ def test_tuple_jvp_differentiates_loops_over_the_state():
     n = N_LOOPED
     cc = cuda.get_current_device().compute_capability
     signature = types.UniTuple(types.float64, n)(
-        types.UniTuple(types.float64, n), types.float64, types.UniTuple(types.float64, 2)
+        types.UniTuple(types.float64, n),
+        types.float64,
+        types.UniTuple(types.float64, 2),
     )
     tangent_of = jvp(looped_device, signature=signature, cc=cc)
 
@@ -1280,7 +1292,9 @@ def test_tuple_jvp_differentiates_loops_over_the_state():
     seeds[np.arange(n), np.arange(n)] = 1.0
     jac = cuda.device_array((n, n), dtype=np.float64)
     kernel[1, 1](cuda.to_device(y), 1.0, cuda.to_device(p), cuda.to_device(seeds), jac)
-    np.testing.assert_allclose(jac.copy_to_host(), _looped_jacobian(*p), rtol=1e-12, atol=1e-14)
+    np.testing.assert_allclose(
+        jac.copy_to_host(), _looped_jacobian(*p), rtol=1e-12, atol=1e-14
+    )
 
 
 def test_tuple_jvp_composes_into_a_second_derivative():
@@ -1393,7 +1407,7 @@ def test_tuple_jvp_composes_three_levels_deep():
 def test_divisions_become_powers_before_the_third_level():
     """``a / b`` is ``a * pow(b, -1)`` for a value ``b`` and ``a * (1 / b)`` for a constant."""
 
-    from numba_enzyme.cuda import _divisions_as_powers
+    from numzyme.cuda import _divisions_as_powers
 
     rewritten = _divisions_as_powers(
         "declare float @__nv_sqrtf(float)\n\n"
@@ -1409,14 +1423,14 @@ def test_divisions_become_powers_before_the_third_level():
     assert "declare float @__nv_powf(float, float)" in rewritten
     assert "declare double @__nv_pow(double, double)" in rewritten
     assert (
-        "  %numba_enzyme_reciprocal.0 = call float @__nv_powf"
+        "  %numzyme_reciprocal.0 = call float @__nv_powf"
         "(float %1, float -1.000000e+00)\n"
-        "  %3 = fmul float 1.000000e+00, %numba_enzyme_reciprocal.0\n"
+        "  %3 = fmul float 1.000000e+00, %numzyme_reciprocal.0\n"
     ) in rewritten
     assert (
-        "  %numba_enzyme_reciprocal.1 = call fast double @__nv_pow"
+        "  %numzyme_reciprocal.1 = call fast double @__nv_pow"
         "(double %x, double -1.000000e+00)\n"
-        '  %4 = fmul fast double %"a.b", %numba_enzyme_reciprocal.1\n'
+        '  %4 = fmul fast double %"a.b", %numzyme_reciprocal.1\n'
     ) in rewritten
     assert "  %5 = fmul float %3, 0x3FE0000000000000\n" in rewritten
     # 1 / 5.97e-10 rounded to single precision; a zero divisor stays
@@ -1427,7 +1441,7 @@ def test_divisions_become_powers_before_the_third_level():
 def test_negative_integer_powers_become_reciprocals_after_enzyme():
     """``pow(b, -n)`` for n to 4 is a division and products; other powers stay."""
 
-    from numba_enzyme.cuda import _powers_as_reciprocals
+    from numzyme.cuda import _powers_as_reciprocals
 
     rewritten = _powers_as_reciprocals(
         "  %i = call fast float @__nv_powf(float %b, float -2.000000e+00) #1\n"
@@ -1437,13 +1451,13 @@ def test_negative_integer_powers_become_reciprocals_after_enzyme():
         "  %m = call double @__nv_pow(double %x, double %y)\n"
     )
     assert rewritten == (
-        "  %numba_enzyme_inverse.0 = fdiv float 1.000000e+00, %b\n"
-        "  %i = fmul float %numba_enzyme_inverse.0, %numba_enzyme_inverse.0\n"
-        "  %numba_enzyme_inverse.1 = fdiv double 1.000000e+00, %x\n"
-        "  %numba_enzyme_inverse_squared.1 = fmul double "
-        "%numba_enzyme_inverse.1, %numba_enzyme_inverse.1\n"
-        "  %j = fmul double %numba_enzyme_inverse_squared.1, "
-        "%numba_enzyme_inverse_squared.1\n"
+        "  %numzyme_inverse.0 = fdiv float 1.000000e+00, %b\n"
+        "  %i = fmul float %numzyme_inverse.0, %numzyme_inverse.0\n"
+        "  %numzyme_inverse.1 = fdiv double 1.000000e+00, %x\n"
+        "  %numzyme_inverse_squared.1 = fmul double "
+        "%numzyme_inverse.1, %numzyme_inverse.1\n"
+        "  %j = fmul double %numzyme_inverse_squared.1, "
+        "%numzyme_inverse_squared.1\n"
         "  %k = fdiv double 1.000000e+00, %x\n"
         "  %l = call double @__nv_pow(double %x, double -5.000000e+00)\n"
         "  %m = call double @__nv_pow(double %x, double %y)\n"

@@ -5,8 +5,8 @@ import numba as nb
 import numpy as np
 import pytest
 
-from numba_enzyme.lowering import ArgSpec, LoweredKernel, LoweringError, lower
-from numba_enzyme.types import Array1D, Array2D, Float64, Int32
+from numzyme.lowering import ArgSpec, LoweredKernel, LoweringError, lower
+from numzyme.types import Array1D, Array2D, Float64, Int32
 
 
 def f1(x: Float64) -> Float64:

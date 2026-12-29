@@ -10,11 +10,11 @@ import math
 import numpy as np
 import pytest
 
-from numba_enzyme.build import build
-from numba_enzyme.driver import synthesise, synthesise_forward
-from numba_enzyme.lowering import lower
-from numba_enzyme.runtime import load
-from numba_enzyme.types import Array1D, Float32, Float64
+from numzyme.build import build
+from numzyme.driver import synthesise, synthesise_forward
+from numzyme.lowering import lower
+from numzyme.runtime import load
+from numzyme.types import Array1D, Float32, Float64
 
 
 def f1(x: Float64) -> Float64:
@@ -51,7 +51,7 @@ def f_tuple32(x: Float32, y: Float32) -> tuple[Float32, Float32]:
 
 @pytest.fixture(autouse=True)
 def _isolated_cache(tmp_path, monkeypatch):
-    monkeypatch.setenv("NUMBA_ENZYME_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("NUMZYME_CACHE_DIR", str(tmp_path))
 
 
 @pytest.mark.parametrize(
@@ -207,7 +207,6 @@ def test_jacobians_reject_array_arguments():
         diff.jacfwd(x)
     with pytest.raises(TypeError, match="does not support array arguments"):
         diff.jacrev(x)
-
 
 
 def test_forward_only_driver_has_no_reverse_entry():

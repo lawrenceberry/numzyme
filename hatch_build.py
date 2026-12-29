@@ -4,7 +4,7 @@ Vendor the pre-built LLVM/Enzyme binaries into the wheel.
 The derivative pipeline shells out to `clang`/`llvm-link`/`opt`/
 `llvm-extract` from LLVM 15 and loads the standalone Enzyme plugin, none of which are in
 the source tree. `toolchain.py` looks for them under
-`src/numba_enzyme/_vendor/` first, so a wheel built without that
+`src/numzyme/_vendor/` first, so a wheel built without that
 directory installs cleanly and then fails at the first differentiation
 unless the machine happens to carry LLVM 15 and a hand-built plugin on
 `PATH`.
@@ -20,7 +20,7 @@ Two things populate `_vendor/`:
   editable checkouts, and it is what makes the git URL installable on
   its own. That wheel predates `llvm-extract`, so the hook also fetches
   it from LLVM's own release (see `packaging/llvm_extract.py`). Set
-  `NUMBA_ENZYME_VENDOR_FROM_PYPI=0` to suppress both downloads and build
+  `NUMZYME_VENDOR_FROM_PYPI=0` to suppress both downloads and build
   a toolchain-less wheel deliberately.
 
 A static `force-include` in pyproject.toml can't express any of this --
@@ -123,7 +123,7 @@ def _make_executable(path: Path) -> None:
 
 def _stage_from_pypi(vendor_dir: Path, version: str) -> None:
     url = _released_wheel_url(version)
-    with tempfile.TemporaryDirectory(prefix="numba-enzyme-vendor-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="numzyme-vendor-") as temporary:
         scratch = Path(temporary)
         archive = scratch / "released.whl"
         with (
@@ -178,13 +178,13 @@ def _missing(vendor_dir: Path) -> list[str]:
 
 class VendorBuildHook(BuildHookInterface):
     def initialize(self, version, build_data):
-        vendor_dir = Path(self.root) / "src" / "numba_enzyme" / "_vendor"
+        vendor_dir = Path(self.root) / "src" / "numzyme" / "_vendor"
 
         if not vendor_dir.is_dir():
-            if os.environ.get("NUMBA_ENZYME_VENDOR_FROM_PYPI", "1") == "0":
+            if os.environ.get("NUMZYME_VENDOR_FROM_PYPI", "1") == "0":
                 return
             wheel_version = os.environ.get(
-                "NUMBA_ENZYME_VENDOR_WHEEL_VERSION", _VENDOR_WHEEL_VERSION
+                "NUMZYME_VENDOR_WHEEL_VERSION", _VENDOR_WHEEL_VERSION
             )
             self.app.display_info(
                 f"staging the LLVM/Enzyme toolchain from numba-enzyme "
@@ -195,7 +195,7 @@ class VendorBuildHook(BuildHookInterface):
         llvm_extract = vendor_dir / "bin" / "llvm-extract"
         if (
             not llvm_extract.is_file()
-            and os.environ.get("NUMBA_ENZYME_VENDOR_FROM_PYPI", "1") != "0"
+            and os.environ.get("NUMZYME_VENDOR_FROM_PYPI", "1") != "0"
         ):
             self.app.display_info("fetching llvm-extract from the LLVM 15.0.6 release")
             _fetch_llvm_extract(llvm_extract)

@@ -9,7 +9,7 @@ import numba as nb
 import numpy as np
 import pytest
 
-from numba_enzyme.core import (
+from numzyme.core import (
     differentiable,
     grad,
     jacfwd,
@@ -17,7 +17,7 @@ from numba_enzyme.core import (
     jvp,
     vjp,
 )
-from numba_enzyme.types import Float64
+from numzyme.types import Float64
 
 
 def f(x: Float64, y: Float64) -> Float64:
@@ -43,7 +43,7 @@ def f_decorated(x: Float64, y: Float64) -> Float64:
 
 @pytest.fixture(autouse=True)
 def _isolated_cache(tmp_path, monkeypatch):
-    monkeypatch.setenv("NUMBA_ENZYME_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("NUMZYME_CACHE_DIR", str(tmp_path))
 
 
 def test_grad_matches_analytic():
@@ -171,14 +171,14 @@ def test_unannotated_transform_builds_on_first_call(monkeypatch):
     def fail(*args, **kwargs):
         raise AssertionError("built before the first call")
 
-    monkeypatch.setattr("numba_enzyme.runtime.build", fail)
+    monkeypatch.setattr("numzyme.runtime.build", fail)
     derivative = grad(cube)
     with pytest.raises(AssertionError, match="before the first call"):
         derivative(2.0)
 
 
 def test_unannotated_function_specializes_per_argument_type():
-    from numba_enzyme.runtime import _SPECIALIZATIONS
+    from numzyme.runtime import _SPECIALIZATIONS
 
     def square(x):
         return x * x

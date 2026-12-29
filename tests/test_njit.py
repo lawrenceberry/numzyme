@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 from numba import types
 
-from numba_enzyme import inkernel, jvp, njit
+from numzyme import inkernel, jvp, njit
 
 pytestmark = pytest.mark.skipif(
     inkernel.unavailable() is not None, reason=str(inkernel.unavailable())
@@ -256,7 +256,7 @@ def test_a_signature_of_other_types_is_refused(signature):
 
 
 def test_only_jvp_is_provided_for_nopython_callers():
-    from numba_enzyme import grad, jacfwd
+    from numzyme import grad, jacfwd
 
     for transform in (grad, jacfwd):
         with pytest.raises(TypeError, match="only jvp"):

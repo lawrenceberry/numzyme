@@ -4,22 +4,22 @@ Public API tying lowering, driver synthesis, build, and runtime together.
 Exposes the public gradient, Jacobian, JVP, and VJP transformations and the
 `differentiable` decorator.
 
-A CPU function annotated with `numba_enzyme.types` is compiled when it is
+A CPU function annotated with `numzyme.types` is compiled when it is
 transformed. Without annotations, it is instead specialized from the argument
 types of each call to the returned callable, as a Numba ``njit`` function is.
 
 See Also
 --------
-numba_enzyme.build.build : Orchestrates the compile pipeline these
+numzyme.build.build : Orchestrates the compile pipeline these
     functions drive.
-numba_enzyme.runtime.load : Produces the callables these functions
+numzyme.runtime.load : Produces the callables these functions
     return.
 
 Examples
 --------
 >>> import math
->>> from numba_enzyme.core import grad
->>> from numba_enzyme.types import Float64
+>>> from numzyme.core import grad
+>>> from numzyme.types import Float64
 >>> def f(x: Float64, y: Float64) -> Float64:
 ...     return math.sin(x) * y
 >>> grad(f)(1.0, 2.0)  # doctest: +SKIP
@@ -29,9 +29,9 @@ Examples
 import functools
 from collections.abc import Callable
 
-from numba_enzyme.build import build
-from numba_enzyme.lowering import is_annotated
-from numba_enzyme.runtime import lazy_derivative, load
+from numzyme.build import build
+from numzyme.lowering import is_annotated
+from numzyme.runtime import lazy_derivative, load
 
 
 def _differentiate(func, mode, signature, cc):
@@ -62,36 +62,36 @@ def _differentiate(func, mode, signature, cc):
 
     See Also
     --------
-    numba_enzyme.cuda.lazy_cuda_derivative : Builds CUDA derivatives lazily.
+    numzyme.cuda.lazy_cuda_derivative : Builds CUDA derivatives lazily.
     """
-    from numba_enzyme.cuda import is_cuda_device_function, lazy_cuda_derivative
+    from numzyme.cuda import is_cuda_device_function, lazy_cuda_derivative
 
     # Composing a derivative with itself: jvp(jvp(f)) is the second-order
     # forward sweep. The chain is recorded rather than applied, because a
     # derivative that has already been built is an external device symbol with
     # no body for Enzyme to differentiate; the whole chain is emitted as
     # definitions in one module when the outermost call site is compiled.
-    base = getattr(func, "_numba_enzyme_primal", None)
+    base = getattr(func, "_numzyme_primal", None)
     depth = 1
     backend = None
     if base is not None:
-        inner_mode = getattr(func, "_numba_enzyme_mode", None)
+        inner_mode = getattr(func, "_numzyme_mode", None)
         if inner_mode != "jvp":
             raise TypeError(
                 f"{mode} does not compose over {inner_mode}; only a forward "
                 "directional derivative (jvp) can be an inner level"
             )
-        depth = func._numba_enzyme_depth + 1
+        depth = func._numzyme_depth + 1
         # A sweep for compiled callers remembers what it was built for.
-        backend = getattr(func, "_numba_enzyme_backend", None)
+        backend = getattr(func, "_numzyme_backend", None)
         if backend is not None:
-            signature = signature or func._numba_enzyme_signature
-            cc = cc or getattr(func, "_numba_enzyme_cc", None)
+            signature = signature or func._numzyme_signature
+            cc = cc or getattr(func, "_numzyme_cc", None)
         func = base
 
     if backend is None and is_cuda_device_function(func):
         return lazy_cuda_derivative(func, mode, signature=signature, cc=cc, depth=depth)
-    from numba_enzyme import hip, njit
+    from numzyme import hip, njit
 
     if backend == "hip" or (backend is None and hip.is_hip_device_function(func)):
         return hip.lazy_derivative(func, mode, signature, cc, depth)
@@ -125,7 +125,7 @@ def grad(func: Callable, *, signature=None, cc=None) -> Callable:
     ----------
     func : callable
         A scalar-output Python function or a ``@cuda.jit(device=True)``
-        dispatcher. Argument and return types come from `numba_enzyme.types`
+        dispatcher. Argument and return types come from `numzyme.types`
         annotations when a CPU function has them all, and are otherwise
         inferred from each call.
     signature : numba_cuda_mlir.typing.Signature, optional
@@ -158,8 +158,8 @@ def grad(func: Callable, *, signature=None, cc=None) -> Callable:
 
     Examples
     --------
-    >>> from numba_enzyme.core import grad
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.core import grad
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> grad(f)(2.0)  # doctest: +SKIP
@@ -178,13 +178,13 @@ def jvp(func: Callable, *, signature=None, cc=None) -> Callable:
         A Python function with scalar parameters and a scalar or fixed
         homogeneous tuple result, or a ``@cuda.jit(device=True)`` dispatcher.
         Types are inferred from each call unless a CPU function is fully
-        annotated with `numba_enzyme.types`.
+        annotated with `numzyme.types`.
     signature : numba_cuda_mlir.typing.Signature or numba.core.typing.Signature, optional
         Concrete specialization to differentiate. For a CUDA device function
         it optionally constrains lazy call-site specialization. For a Python
         or ``numba.njit`` function it asks for a sweep that other nopython
-        code calls (:mod:`numba_enzyme.njit`), and for a ``numba.hip`` device
-        function it is required (:mod:`numba_enzyme.hip`).
+        code calls (:mod:`numzyme.njit`), and for a ``numba.hip`` device
+        function it is required (:mod:`numzyme.hip`).
     cc : tuple of int or str, optional
         CUDA compute capability as ``(major, minor)``, or the AMD
         architecture for ``numba.hip``, such as ``"gfx942"``. If omitted,
@@ -228,8 +228,8 @@ def jvp(func: Callable, *, signature=None, cc=None) -> Callable:
 
     Examples
     --------
-    >>> from numba_enzyme.core import jvp
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.core import jvp
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> jvp(f)((2.0,), (1.0,))  # doctest: +SKIP
@@ -410,7 +410,7 @@ def _cached_transform(transform: Callable) -> functools.cached_property:
 
     Examples
     --------
-    >>> from numba_enzyme.core import _cached_transform, grad
+    >>> from numzyme.core import _cached_transform, grad
     >>> type(_cached_transform(grad)).__name__
     'cached_property'
     """
@@ -441,8 +441,8 @@ def _cached_transform(transform: Callable) -> functools.cached_property:
         f"Return the `{name}` callable for the wrapped function.\n\n"
         "Built once on first access and cached thereafter.\n\n"
         "Returns\n-------\ncallable\n"
-        f"    Equivalent to ``numba_enzyme.core.{name}(self)``.\n\n"
-        f"See Also\n--------\nnumba_enzyme.core.{name} : "
+        f"    Equivalent to ``numzyme.core.{name}(self)``.\n\n"
+        f"See Also\n--------\nnumzyme.core.{name} : "
         "The standalone equivalent this wraps.\n"
     )
     return functools.cached_property(derivative)
@@ -462,7 +462,7 @@ class Differentiable:
     ----------
     func : callable
         A Python function with scalar parameters and a scalar or homogeneous
-        tuple result, optionally annotated with `numba_enzyme.types` classes.
+        tuple result, optionally annotated with `numzyme.types` classes.
 
     See Also
     --------
@@ -470,8 +470,8 @@ class Differentiable:
 
     Examples
     --------
-    >>> from numba_enzyme.core import Differentiable
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.core import Differentiable
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> d = Differentiable(f)
@@ -505,7 +505,7 @@ def differentiable(func: Callable) -> Differentiable:
     ----------
     func : callable
         A Python function with scalar parameters and a scalar or homogeneous
-        tuple result, optionally annotated with `numba_enzyme.types` classes.
+        tuple result, optionally annotated with `numzyme.types` classes.
 
     Returns
     -------
@@ -524,8 +524,8 @@ def differentiable(func: Callable) -> Differentiable:
 
     Examples
     --------
-    >>> from numba_enzyme.core import differentiable
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.core import differentiable
+    >>> from numzyme.types import Float64
     >>> @differentiable
     ... def f(x: Float64) -> Float64:
     ...     return x * x

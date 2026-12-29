@@ -16,7 +16,7 @@ differentiates the device's own code:
    LLVM's ``O3`` then runs over the function (:data:`PREPASSES`).
 3. A driver states which arguments move, and ``opt -passes=enzyme`` writes
    the sweep. Each higher order is Enzyme again over the order below
-   (:func:`numba_enzyme.inkernel.next_level_ir`).
+   (:func:`numzyme.inkernel.next_level_ir`).
 4. The result goes back to the device's conventions: maths to the device
    library, with LLVM's intrinsics for the functions AMD's backend has no
    instruction for; every alloca to address space 5 behind a cast; the data
@@ -42,8 +42,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from numba_enzyme import inkernel
-from numba_enzyme.inkernel import EnzymeBuildError, Lazy, Shape
+from numzyme import inkernel
+from numzyme.inkernel import EnzymeBuildError, Lazy, Shape
 
 _WRAPPER = "NUMBA_HIP__ZL"
 """How numba.hip names a device-library function: this, then its C++ mangling."""
@@ -125,7 +125,7 @@ What runs over the lowered function before Enzyme.
 
 As Numba lowers it, a function keeps its tuples in memory and indexes them
 through integers Enzyme's type analysis cannot place, and it then refuses an
-integer ``add`` as an "unknown binary operator". ``NUMBA_ENZYME_PREPASSES``
+integer ``add`` as an "unknown binary operator". ``NUMZYME_PREPASSES``
 replaces the pipeline, and an empty value runs none.
 """
 
@@ -493,7 +493,7 @@ def build_first_order(func: Any, shape: Shape, powers: str) -> tuple[str, str]:
     Returns
     -------
     text : str
-        IR defining the first-order entry, ``numba_enzyme_order1``.
+        IR defining the first-order entry, ``numzyme_order1``.
     layout : str
         The device's data layout, to restore when the sweep is linked.
     """
@@ -527,15 +527,13 @@ def build_first_order(func: Any, shape: Shape, powers: str) -> tuple[str, str]:
             )
             (work / "primal_opt.ll").replace(work / "primal.ll")
         if powers:
-            from numba_enzyme.cuda import _divisions_as_powers
+            from numzyme.cuda import _divisions_as_powers
 
             text = _divisions_as_powers(
                 (work / "primal.ll").read_text(), _POWER, powers
             )
             (work / "primal.ll").write_text(text)
-        (work / "driver.ll").write_text(
-            _first_driver(symbol, "numba_enzyme_order1", shape)
-        )
+        (work / "driver.ll").write_text(_first_driver(symbol, "numzyme_order1", shape))
         inkernel.run(
             [
                 str(found.llvm_link),
@@ -676,7 +674,7 @@ def _retarget(
     comgrutils = hip_module("util.comgrutils")
     library = bytes(hip_module("typing_lowering.hipdevicelib").get_llvm_bc(arch))
     module = llvm.parse_assembly(text)
-    suffix = f".numba_enzyme{next(inkernel._counter)}"
+    suffix = f".numzyme{next(inkernel._counter)}"
     exported = symbol + suffix
     renames: dict[str, str] = {}
     for function in module.functions:
@@ -757,7 +755,7 @@ def _text(func: Any, signature: Any, shape: Shape, level: int, powers: str) -> L
     Returns
     -------
     Lazy
-        Gives the IR that defines ``numba_enzyme_order<level>`` and the
+        Gives the IR that defines ``numzyme_order<level>`` and the
         device's data layout.
     """
     from numba.core.compiler_lock import global_compiler_lock
@@ -783,8 +781,8 @@ def _text(func: Any, signature: Any, shape: Shape, level: int, powers: str) -> L
             """
             text, layout = below.get()
             driver = inkernel.next_level_ir(
-                f"numba_enzyme_order{level - 1}",
-                f"numba_enzyme_order{level}",
+                f"numzyme_order{level - 1}",
+                f"numzyme_order{level}",
                 shape,
                 level,
                 inkernel.scratch_count(1, level - 1),
@@ -850,7 +848,7 @@ def lazy_derivative(
     shape = inkernel.shape_of(signature)
     powers = _power_kinds(depth)
     text = _text(func, signature, shape, depth, powers)
-    entry = f"numba_enzyme_order{depth}"
+    entry = f"numzyme_order{depth}"
     label = inkernel.label_of(py)
 
     def link() -> tuple[bytes, str]:
@@ -865,7 +863,7 @@ def lazy_derivative(
         built, layout = text.get()
         started = time.perf_counter()
         if powers:
-            from numba_enzyme.cuda import _powers_as_reciprocals
+            from numzyme.cuda import _powers_as_reciprocals
 
             built = _powers_as_reciprocals(built, "powf?")
         linked = _retarget(built, entry, layout, cc or current_arch(), label)
@@ -889,12 +887,12 @@ def lazy_derivative(
         "hip.local.array",
         {"hip": hip},
     )
-    derivative._numba_enzyme_primal = func
-    derivative._numba_enzyme_mode = "jvp"
-    derivative._numba_enzyme_depth = depth
-    derivative._numba_enzyme_backend = "hip"
-    derivative._numba_enzyme_signature = signature
-    derivative._numba_enzyme_cc = cc
+    derivative._numzyme_primal = func
+    derivative._numzyme_mode = "jvp"
+    derivative._numzyme_depth = depth
+    derivative._numzyme_backend = "hip"
+    derivative._numzyme_signature = signature
+    derivative._numzyme_cc = cc
     _DERIVATIVES[key] = derivative
     return derivative
 

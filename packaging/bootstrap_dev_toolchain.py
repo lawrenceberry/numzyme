@@ -18,8 +18,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_DESTINATION = _REPO_ROOT / ".dev-toolchain"
 _DEFAULT_WHEEL_VERSION = "0.1.3"
 # Upstream, deliberately: this is where the prebuilt LLVM/Enzyme binaries
-# come from, and this fork (published as numba-enzyme-cuda) has none of
-# its own to download. Same reasoning as hatch_build.py.
+# come from, and numzyme does not publish them
+# separately. Same reasoning as hatch_build.py.
 _DISTRIBUTION = "numba-enzyme"
 _TOOLS = ("clang", "llvm-link", "opt", "llvm-extract", "ld.lld")
 
@@ -168,7 +168,7 @@ def main() -> int:
     installed = bootstrap(args.destination, args.wheel_version, args.force)
     action = "installed" if installed else "already ready"
     print(f"Development toolchain {action}: {args.destination.resolve()}")
-    print("No PATH or NUMBA_ENZYME_PLUGIN_PATH changes are required.")
+    print("No PATH or NUMZYME_PLUGIN_PATH changes are required.")
     return 0
 
 

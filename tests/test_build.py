@@ -8,9 +8,9 @@ import math
 import numba as nb
 import pytest
 
-from numba_enzyme.build import build
-from numba_enzyme.runtime import load
-from numba_enzyme.types import Float64
+from numzyme.build import build
+from numzyme.runtime import load
+from numzyme.types import Float64
 
 
 def f(x: Float64) -> Float64:
@@ -27,7 +27,7 @@ def tuple_valued(x: Float64, y: Float64) -> tuple[Float64, Float64]:
 
 @pytest.fixture(autouse=True)
 def _isolated_cache(tmp_path, monkeypatch):
-    monkeypatch.setenv("NUMBA_ENZYME_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("NUMZYME_CACHE_DIR", str(tmp_path))
 
 
 def test_build_produces_correct_gradient():
@@ -41,7 +41,7 @@ def test_second_build_is_a_cache_hit_with_no_subprocess_calls(monkeypatch):
     first = build(f)
     assert first.from_cache is False
 
-    import numba_enzyme.build as build_mod
+    import numzyme.build as build_mod
 
     def _boom(*args, **kwargs):
         raise AssertionError("subprocess.run should not be called on a cache hit")

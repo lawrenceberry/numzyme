@@ -1,7 +1,7 @@
 """
 Differentiate plain-Numba functions for callers inside nopython code.
 
-:func:`numba_enzyme.jvp` of a Python function returns a callable for the
+:func:`numzyme.jvp` of a Python function returns a callable for the
 host. Given a `signature` as well, it returns a function that other
 ``numba.njit`` code calls, with the sweep linked into the caller's own code,
 where LLVM can inline it. That is what a kernel needs when it takes a
@@ -14,11 +14,11 @@ into ``out``. A sweep is a valid primal: ``jvp(jvp(f))`` is the sweep of the
 sweep, called ``(out, x, u, v, w)`` for ``D2f(x)[u, v] + Df(x)[w]``, and so
 on for every order.
 
-The pieces are :func:`numba_enzyme.lowering.lower`, which compiles the
+The pieces are :func:`numzyme.lowering.lower`, which compiles the
 function and checks its ABI, the forward driver of
-:func:`numba_enzyme.driver.synthesise_forward`, and the Enzyme pass. Each
+:func:`numzyme.driver.synthesise_forward`, and the Enzyme pass. Each
 higher order is Enzyme again over the order below
-(:func:`numba_enzyme.inkernel.next_level_ir`). The result is renamed apart
+(:func:`numzyme.inkernel.next_level_ir`). The result is renamed apart
 and added to a Numba code library that the calling function links.
 
 Enzyme cannot differentiate through Numba's allocator, so a function that
@@ -35,8 +35,8 @@ from typing import Any
 
 import numpy as np
 
-from numba_enzyme import inkernel
-from numba_enzyme.inkernel import EnzymeBuildError, Lazy, Shape
+from numzyme import inkernel
+from numzyme.inkernel import EnzymeBuildError, Lazy, Shape
 
 _NRT_CALL = re.compile(r"\bcall\b[^\n]*@(NRT_\w+)")
 _NRT_ALLOWED = frozenset({"NRT_incref", "NRT_decref", "NRT_MemInfo_call_dtor"})
@@ -282,7 +282,7 @@ def _allocation_error(label: str, called: list[str]) -> EnzymeBuildError:
         f"{label}: Enzyme cannot differentiate a function that allocates from "
         f"numba's heap (it calls {', '.join(called)}). numpy.zeros and "
         "numpy.empty always allocate. Take scratch from "
-        "numba_enzyme.njit.stack_array, whose size must be a constant numba "
+        "numzyme.njit.stack_array, whose size must be a constant numba "
         "can see (a literal or a closed-over int)."
     )
 
@@ -302,7 +302,7 @@ def _lower(py: Callable[..., Any], arg_types: tuple, label: str) -> Any:
 
     Returns
     -------
-    numba_enzyme.lowering.LoweredKernel or None
+    numzyme.lowering.LoweredKernel or None
         The lowered function, or `None` for one that returns a one-tuple,
         which the lowering does not take.
 
@@ -311,7 +311,7 @@ def _lower(py: Callable[..., Any], arg_types: tuple, label: str) -> Any:
     EnzymeBuildError
         If the function allocates or cannot be lowered.
     """
-    from numba_enzyme.lowering import LoweringError, lower
+    from numzyme.lowering import LoweringError, lower
 
     try:
         return lower(py, arg_types)
@@ -395,7 +395,7 @@ def build_first_order(py: Callable[..., Any], shape: Shape) -> str:
     Returns
     -------
     str
-        IR defining the first-order entry, ``numba_enzyme_order1``.
+        IR defining the first-order entry, ``numzyme_order1``.
 
     Raises
     ------
@@ -406,7 +406,7 @@ def build_first_order(py: Callable[..., Any], shape: Shape) -> str:
     import numba
     from numba.core import types
 
-    from numba_enzyme import driver
+    from numzyme import driver
 
     inkernel.require()
     label = inkernel.label_of(py)
@@ -496,7 +496,7 @@ def build_first_order(py: Callable[..., Any], shape: Shape) -> str:
     record["total_s"] = time.perf_counter() - started
     inkernel.BUILDS.append(record)
     return text + _adapter_ir(
-        synthesised.jvp_symbol, "numba_enzyme_order1", shape, kernel.n_outputs == 1
+        synthesised.jvp_symbol, "numzyme_order1", shape, kernel.n_outputs == 1
     )
 
 
@@ -528,7 +528,7 @@ def _library(ir_text: str, keep: str) -> tuple[Any, str]:
     import llvmlite.binding as llvm
     from numba.core.registry import cpu_target
 
-    suffix = f".numba_enzyme{next(inkernel._counter)}"
+    suffix = f".numzyme{next(inkernel._counter)}"
     module = llvm.parse_assembly(ir_text)
     for function in module.functions:
         if function.is_declaration:
@@ -586,7 +586,7 @@ def _text(py: Callable[..., Any], signature: Any, shape: Shape, level: int) -> L
     Returns
     -------
     Lazy
-        Gives IR that defines ``numba_enzyme_order<level>``.
+        Gives IR that defines ``numzyme_order<level>``.
     """
     from numba.core.compiler_lock import global_compiler_lock
 
@@ -610,8 +610,8 @@ def _text(py: Callable[..., Any], signature: Any, shape: Shape, level: int) -> L
                 IR that defines this order's entry.
             """
             driver = inkernel.next_level_ir(
-                f"numba_enzyme_order{level - 1}",
-                f"numba_enzyme_order{level}",
+                f"numzyme_order{level - 1}",
+                f"numzyme_order{level}",
                 shape,
                 level,
                 inkernel.scratch_count(0, level - 1),
@@ -668,7 +668,7 @@ def lazy_derivative(func: Callable[..., Any], mode: str, signature: Any, depth: 
         return _DERIVATIVES[key]
     shape = inkernel.shape_of(signature)
     text = _text(py, signature, shape, depth)
-    entry = f"numba_enzyme_order{depth}"
+    entry = f"numzyme_order{depth}"
     n_scratch = inkernel.scratch_count(0, depth)
     sweep = inkernel.make_sweep(
         Lazy(lambda: _library(text.get(), entry)),
@@ -687,11 +687,11 @@ def lazy_derivative(func: Callable[..., Any], mode: str, signature: Any, depth: 
         "stack_array",
         {"stack_array": stack_array},
     )
-    derivative._numba_enzyme_primal = func
-    derivative._numba_enzyme_mode = "jvp"
-    derivative._numba_enzyme_depth = depth
-    derivative._numba_enzyme_backend = "njit"
-    derivative._numba_enzyme_signature = signature
+    derivative._numzyme_primal = func
+    derivative._numzyme_mode = "jvp"
+    derivative._numzyme_depth = depth
+    derivative._numzyme_backend = "njit"
+    derivative._numzyme_signature = signature
     _DERIVATIVES[key] = derivative
     return derivative
 

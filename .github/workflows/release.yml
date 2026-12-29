@@ -1,6 +1,7 @@
 name: Release to PyPI
 
-# Tags own the release. `wheels.yml` is kept for TestPyPI, but it does not
+# Tags on origin/main own the release: the build rejects a tag whose commit is
+# not on that branch. `wheels.yml` is kept for TestPyPI, but it does not
 # publish on a tag: two workflows uploading the same version would race, and
 # the second would fail on a file PyPI already has. A manual run builds and
 # checks without publishing.
@@ -14,9 +15,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The branch check below needs the history of main.
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
+
+      - name: Check the tagged commit is on main
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+            echo "$GITHUB_REF_NAME is not on origin/main" >&2
+            exit 1
+          }
 
       - name: Check the tag matches the version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -36,7 +49,7 @@ jobs:
         with:
           context: packaging
           file: packaging/Dockerfile.manylinux
-          tags: numba-enzyme-manylinux:latest
+          tags: numzyme-manylinux:latest
           load: true
           cache-from: type=gha,scope=manylinux
           cache-to: type=gha,mode=max,scope=manylinux
@@ -46,7 +59,7 @@ jobs:
       - name: Build the wheel
         run: uvx cibuildwheel==4.1.1 --platform linux --output-dir dist
         env:
-          CIBW_MANYLINUX_X86_64_IMAGE: numba-enzyme-manylinux:latest
+          CIBW_MANYLINUX_X86_64_IMAGE: numzyme-manylinux:latest
 
       # The hatch hook runs for wheels only, so the sdist carries no binaries.
       - name: Build the sdist
@@ -76,11 +89,11 @@ jobs:
     runs-on: ubuntu-latest
     # Trusted publishing: PyPI mints a short-lived token from this workflow's
     # OIDC identity, so no API token lives in the repository. A publisher for
-    # numba-enzyme-cuda naming this workflow file and environment has to exist
+    # numzyme naming this workflow file and environment has to exist
     # on the PyPI side first.
     environment:
       name: pypi
-      url: https://pypi.org/p/numba-enzyme-cuda
+      url: https://pypi.org/p/numzyme
     permissions:
       id-token: write
     steps:

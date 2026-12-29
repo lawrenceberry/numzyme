@@ -1,9 +1,9 @@
-# Custom cibuildwheel container image for numba-enzyme (Linux x86_64).
+# Custom cibuildwheel container image for numzyme (Linux x86_64).
 #
 # release.yml builds it and runs cibuildwheel in it. To build a wheel
 # locally:
 #
-#   docker build -t numba-enzyme-manylinux -f packaging/Dockerfile.manylinux packaging
+#   docker build -t numzyme-manylinux -f packaging/Dockerfile.manylinux packaging
 #   uvx cibuildwheel==4.1.1 --platform linux
 #
 # The official manylinux_2_34 image (AlmaLinux 9, glibc 2.34) with RHEL's

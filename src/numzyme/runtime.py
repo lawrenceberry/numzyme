@@ -1,13 +1,13 @@
 """
 Load a built shared object and expose it as plain Python callables.
 
-Wraps a `numba_enzyme.build.BuiltKernel`'s ``jvp_<entry>``/``vjp_<entry>``
+Wraps a `numzyme.build.BuiltKernel`'s ``jvp_<entry>``/``vjp_<entry>``
 symbols with :mod:`ctypes` and derives every other mode from them: the
 gradient and the reverse-mode Jacobians are vector-Jacobian products under
 unit cotangents, and the forward-mode Jacobians are JVPs under unit tangents.
 ``vjp_<entry>`` is void and writes through one explicit output pointer per
 scalar argument, uniformly for every arity, and accumulates an array argument's
-gradient into a caller-owned shadow buffer (see `numba_enzyme.driver`).
+gradient into a caller-owned shadow buffer (see `numzyme.driver`).
 For a scalar result, ``jvp_<entry>`` returns a bare scalar. For a tuple result,
 it writes the output tangent through a trailing pointer.
 
@@ -16,14 +16,14 @@ building one specialization for each tuple of argument types it is called with.
 
 See Also
 --------
-numba_enzyme.build.build : Produces the `BuiltKernel` this module loads.
-numba_enzyme.core.grad : Public API built on top of this module.
+numzyme.build.build : Produces the `BuiltKernel` this module loads.
+numzyme.core.grad : Public API built on top of this module.
 
 Examples
 --------
->>> from numba_enzyme.build import build
->>> from numba_enzyme.runtime import load
->>> from numba_enzyme.types import Float64
+>>> from numzyme.build import build
+>>> from numzyme.runtime import load
+>>> from numzyme.types import Float64
 >>> def f(x: Float64) -> Float64:
 ...     return x * x
 >>> load(build(f)).grad(2.0)  # doctest: +SKIP
@@ -39,8 +39,8 @@ from dataclasses import dataclass
 import numba as nb
 import numpy as np
 
-from numba_enzyme.build import BuiltKernel, build
-from numba_enzyme.lowering import ArgSpec
+from numzyme.build import BuiltKernel, build
+from numzyme.lowering import ArgSpec
 
 _CTYPES_SCALAR_TYPE = {
     "double": ctypes.c_double,
@@ -59,13 +59,13 @@ def _array_ctypes_argtypes(spec: ArgSpec) -> list:
     """
     Provide ctypes argtypes for a given flattened array argument.
 
-    Matches `numba_enzyme.driver` parameter group of an array:
+    Matches `numzyme.driver` parameter group of an array:
     data pointer, data shadow pointer, nitems, itemsize,
     then `ndim` shape and `ndim` stride values.
 
     Parameters
     ----------
-    spec : numba_enzyme.lowering.ArgSpec
+    spec : numzyme.lowering.ArgSpec
         Must have `kind == "array"`.
 
     Returns
@@ -87,7 +87,7 @@ def _argument_ctypes(arg_specs, forward: bool) -> list:
 
     Parameters
     ----------
-    arg_specs : tuple of numba_enzyme.lowering.ArgSpec
+    arg_specs : tuple of numzyme.lowering.ArgSpec
         One specification per logical argument.
     forward : bool
         Whether the entry point is forward mode, which pairs every scalar
@@ -119,7 +119,7 @@ def _as_array_args(arr: np.ndarray, spec: ArgSpec):
         `spec.ndim` dimensions. Currently only supports C-contiguous
         arrays. Non-contigous falls out of the scope and would certainly
         produce wrong results.
-    spec : numba_enzyme.lowering.ArgSpec
+    spec : numzyme.lowering.ArgSpec
         Must have `kind == "array"`.
 
     Returns
@@ -156,7 +156,7 @@ def _primal_args(arg_specs, xs, shadows) -> list:
 
     Parameters
     ----------
-    arg_specs : tuple of numba_enzyme.lowering.ArgSpec
+    arg_specs : tuple of numzyme.lowering.ArgSpec
         One specification per logical argument.
     xs : tuple
         The primal values, a `float` per scalar argument and a
@@ -240,9 +240,9 @@ class Differentiable:
 
     Examples
     --------
-    >>> from numba_enzyme.build import build
-    >>> from numba_enzyme.runtime import load
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.build import build
+    >>> from numzyme.runtime import load
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> load(build(f)).n_args  # doctest: +SKIP
@@ -280,7 +280,7 @@ def _unit(length: int, index: int) -> tuple[float, ...]:
 
     Examples
     --------
-    >>> from numba_enzyme.runtime import _unit
+    >>> from numzyme.runtime import _unit
     >>> _unit(3, 1)
     (0.0, 1.0, 0.0)
     """
@@ -293,7 +293,7 @@ def load(built: BuiltKernel) -> Differentiable:
 
     Parameters
     ----------
-    built : numba_enzyme.build.BuiltKernel
+    built : numzyme.build.BuiltKernel
         The compiled shared object to load.
 
     Returns
@@ -304,14 +304,14 @@ def load(built: BuiltKernel) -> Differentiable:
     See Also
     --------
     Differentiable : The result this function returns.
-    numba_enzyme.build.build : Produces the `built` this function
+    numzyme.build.build : Produces the `built` this function
         consumes.
 
     Examples
     --------
-    >>> from numba_enzyme.build import build
-    >>> from numba_enzyme.runtime import load
-    >>> from numba_enzyme.types import Float64
+    >>> from numzyme.build import build
+    >>> from numzyme.runtime import load
+    >>> from numzyme.types import Float64
     >>> def f(x: Float64) -> Float64:
     ...     return x * x
     >>> load(build(f)).grad(2.0)  # doctest: +SKIP
@@ -394,9 +394,9 @@ def load(built: BuiltKernel) -> Differentiable:
 
         Examples
         --------
-        >>> from numba_enzyme.build import build
-        >>> from numba_enzyme.runtime import load
-        >>> from numba_enzyme.types import Float64
+        >>> from numzyme.build import build
+        >>> from numzyme.runtime import load
+        >>> from numzyme.types import Float64
         >>> def f(x: Float64) -> Float64:
         ...     return x * x
         >>> load(build(f)).jvp((2.0,), (1.0,))  # doctest: +SKIP
@@ -440,9 +440,9 @@ def load(built: BuiltKernel) -> Differentiable:
 
         Examples
         --------
-        >>> from numba_enzyme.build import build
-        >>> from numba_enzyme.runtime import load
-        >>> from numba_enzyme.types import Float64
+        >>> from numzyme.build import build
+        >>> from numzyme.runtime import load
+        >>> from numzyme.types import Float64
         >>> def f(x: Float64) -> Float64:
         ...     return x * x
         >>> load(build(f)).vjp((2.0,), 1.0)  # doctest: +SKIP
@@ -505,9 +505,9 @@ def load(built: BuiltKernel) -> Differentiable:
 
         Examples
         --------
-        >>> from numba_enzyme.build import build
-        >>> from numba_enzyme.runtime import load
-        >>> from numba_enzyme.types import Float64
+        >>> from numzyme.build import build
+        >>> from numzyme.runtime import load
+        >>> from numzyme.types import Float64
         >>> def f(x: Float64) -> Float64:
         ...     return x * x
         >>> load(build(f)).grad(2.0)  # doctest: +SKIP
@@ -544,9 +544,9 @@ def load(built: BuiltKernel) -> Differentiable:
 
         Examples
         --------
-        >>> from numba_enzyme.build import build
-        >>> from numba_enzyme.runtime import load
-        >>> from numba_enzyme.types import Float64
+        >>> from numzyme.build import build
+        >>> from numzyme.runtime import load
+        >>> from numzyme.types import Float64
         >>> def f(x: Float64) -> Float64:
         ...     return x * x
         >>> load(build(f)).jacfwd(2.0)  # doctest: +SKIP
@@ -584,9 +584,9 @@ def load(built: BuiltKernel) -> Differentiable:
 
         Examples
         --------
-        >>> from numba_enzyme.build import build
-        >>> from numba_enzyme.runtime import load
-        >>> from numba_enzyme.types import Float64
+        >>> from numzyme.build import build
+        >>> from numzyme.runtime import load
+        >>> from numzyme.types import Float64
         >>> def f(x: Float64) -> Float64:
         ...     return x * x
         >>> load(build(f)).jacrev(2.0)  # doctest: +SKIP
@@ -639,14 +639,14 @@ def _argument_type(value, position: int) -> nb.types.Type:
 
     Examples
     --------
-    >>> from numba_enzyme.runtime import _argument_type
+    >>> from numzyme.runtime import _argument_type
     >>> _argument_type(1.0, 0)
     float64
     """
     if isinstance(value, np.ndarray):
         raise TypeError(
             f"argument {position} is an array, but inferring argument types does "
-            "not support arrays yet; annotate the function with numba_enzyme.types"
+            "not support arrays yet; annotate the function with numzyme.types"
         )
     try:
         numba_type = nb.typeof(value)
@@ -716,7 +716,7 @@ def lazy_derivative(func: Callable, mode: str) -> Callable:
 
     Examples
     --------
-    >>> from numba_enzyme.runtime import lazy_derivative
+    >>> from numzyme.runtime import lazy_derivative
     >>> def f(x, y):
     ...     return x * y
     >>> lazy_derivative(f, "grad")(2.0, 3.0)  # doctest: +SKIP

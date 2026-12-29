@@ -23,13 +23,12 @@ ldd --version | sed -n 1p
 uv venv --python 3.13 "$ENV_DIR"
 VIRTUAL_ENV="$ENV_DIR" uv pip install "$WHEEL"
 
-# Import through Python, not only from the unpacked files: 0.2.0 shipped
-# unimportable, because __init__ looked its own version up under the
-# distribution name this fork no longer uses.
+# Import through Python, not only from the unpacked files: __init__ looks its
+# own version up by distribution name, which fails if the two names differ.
 "$ENV_DIR/bin/python" -c "
-import numba_enzyme
-print('numba_enzyme', numba_enzyme.__version__)
-from numba_enzyme import grad, jacfwd, jacrev, jvp, vjp
+import numzyme
+print('numzyme', numzyme.__version__)
+from numzyme import grad, jacfwd, jacrev, jvp, vjp
 "
 
 "$ENV_DIR/bin/python" "$HERE/smoke_test.py"
