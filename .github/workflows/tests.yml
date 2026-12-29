@@ -18,6 +18,16 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      force_badge:
+        description: >
+          Rewrite the coverage gist even when the percentage is unchanged,
+          to check the badge after rotating GIST_TOKEN.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
   detect-changes:
@@ -29,6 +39,9 @@ jobs:
     if: needs.detect-changes.outputs.tests-relevant == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     container: debian:trixie
+    env:
+      # A step's `if` cannot read secrets, so the badge step tests this.
+      HAS_GIST_TOKEN: ${{ secrets.GIST_TOKEN != '' }}
     steps:
       - name: Install git
         run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
@@ -65,4 +78,38 @@ jobs:
         uses: astral-sh/setup-uv@v9.0.0
 
       - name: Run tests
-        run: uv run pytest -v
+        run: >
+          uv run pytest -v
+          --cov --cov-report=xml --cov-report=term-missing:skip-covered
+
+      - name: Coverage total
+        id: coverage
+        run: echo "percent=$(uv run coverage report --format=total)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        # A failing suite still writes the report, unless collection fails.
+        if: always()
+        with:
+          name: coverage-${{ github.run_id }}
+          path: coverage.xml
+          if-no-files-found: ignore
+
+      - name: Update the coverage badge
+        # The repository variable COVERAGE_GIST_ID names the gist, which
+        # lawrenceberry's other projects share with one file each. The secret
+        # GIST_TOKEN needs the `gist` scope. The percentage excludes the tests
+        # that need a GPU, since this runner skips them.
+        if: >
+          github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+          && vars.COVERAGE_GIST_ID != '' && env.HAS_GIST_TOKEN == 'true'
+        uses: schneegans/dynamic-badges-action@v1.9.0
+        with:
+          auth: ${{ secrets.GIST_TOKEN }}
+          gistID: ${{ vars.COVERAGE_GIST_ID }}
+          filename: numzyme-coverage.json
+          label: coverage
+          message: ${{ steps.coverage.outputs.percent }}%
+          valColorRange: ${{ steps.coverage.outputs.percent }}
+          minColorRange: 50
+          maxColorRange: 90
+          forceUpdate: ${{ inputs.force_badge || false }}

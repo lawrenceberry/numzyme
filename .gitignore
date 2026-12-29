@@ -8,6 +8,8 @@ enzyme-build/
 *.ll
 .pytest_cache/
 .ruff_cache/
+.coverage
+coverage.xml
 bk/
 
 # _vendor/ is the LLVM 15 + Enzyme toolchain, 237 MB staged at wheel-build

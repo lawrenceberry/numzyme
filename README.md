@@ -4,6 +4,7 @@
   <a href="https://github.com/lawrenceberry/numzyme/actions/workflows/tests.yml"><img alt="tests" src="https://github.com/lawrenceberry/numzyme/actions/workflows/tests.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/lawrenceberry/numzyme/actions/workflows/lint.yml"><img alt="lint" src="https://github.com/lawrenceberry/numzyme/actions/workflows/lint.yml/badge.svg?branch=main"></a>
   <a href="https://github.com/lawrenceberry/numzyme/actions/workflows/types.yml"><img alt="types" src="https://github.com/lawrenceberry/numzyme/actions/workflows/types.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/lawrenceberry/numzyme/actions/workflows/tests.yml"><img alt="coverage" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fgist.githubusercontent.com%2Flawrenceberry%2Fb451e14a9620fabb0d49c345f13b5414%2Fraw%2Fnumzyme-coverage.json"></a>
   <a href="https://pypi.org/project/numzyme/"><img alt="PyPI" src="https://img.shields.io/pypi/v/numzyme"></a>
   <a href="https://pypi.org/project/numzyme/"><img alt="Downloads" src="https://img.shields.io/pypi/dm/numzyme"></a>
   <a href="https://pypi.org/project/numzyme/"><img alt="Python" src="https://img.shields.io/pypi/pyversions/numzyme"></a>

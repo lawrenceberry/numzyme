@@ -116,6 +116,10 @@ target-version = "py310"
 # On top of the default `select`, enable imports sorting
 extend-select = ["I"]
 
+[tool.coverage.run]
+source = ["numzyme"]
+branch = true
+
 [tool.ty.src]
 # The shipped package is what the type check gates, not `tests/`.
 include = ["src/numzyme"]
@@ -130,6 +134,7 @@ dev = [
     "numba-cuda-mlir[cu12]>=0.5.1,<0.6",
     "pre-commit>=4.6.1",
     "pytest>=9.1.1",
+    "pytest-cov>=7.0.0",
     "ruff>=0.16.0",
     # The type checker that CI and the pre-commit hook run.
     "ty>=0.0.83",
