@@ -32,6 +32,7 @@ jobs:
         # ty resolves third-party imports out of an environment, so the
         # dependencies have to be there, the CUDA backend's included. The
         # build hook would download the LLVM toolchain, which ty never runs.
-        run: uv sync --frozen --no-default-groups --extra cuda --no-install-project
+        # numba 0.61 supports no Python after 3.13.
+        run: uv sync --frozen --python 3.13 --no-default-groups --extra cuda --no-install-project
       - name: Type check
         run: uvx ty@${{ env.TY_VERSION }} check --python .venv --output-format concise
