@@ -3,7 +3,7 @@
 #
 # Usage: check_wheel.sh <wheel>
 #
-# release.yml runs this on the runner and in a bare almalinux:9 container,
+# publish.yml runs this on the runner and in a bare almalinux:9 container,
 # whose glibc (2.34) and libstdc++ (GCC 11) are the oldest the wheel's
 # manylinux_2_34 tag admits. uv refuses a wheel whose tag needs a newer
 # glibc than the system's, and the smoke test drives the vendored clang,

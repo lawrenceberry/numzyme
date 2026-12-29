@@ -65,7 +65,7 @@ path = "hatch_build.py"
 
 # The custom manylinux-x86_64-image must be built first (`docker build -t
 # numzyme-manylinux -f packaging/Dockerfile.manylinux packaging`), as
-# release.yml does. Releases build their wheel this way.
+# publish.yml does. Releases build their wheel this way.
 [tool.cibuildwheel]
 build = "cp313-*"
 skip = "*-musllinux_* *_i686 *win32* *macosx*"
@@ -80,6 +80,33 @@ manylinux-x86_64-image = "numzyme-manylinux"
 # vendored tools. RHEL 9 itself needs x86-64-v2, as does every Intel CPU
 # since 2008 and AMD CPU since 2011.
 repair-wheel-command = "auditwheel repair --disable-isa-ext-check -w {dest_dir} {wheel}"
+
+[tool.semantic_release]
+# python-semantic-release (publish.yml) reads the Conventional Commits since
+# the last `v*` tag, picks the next version, writes it here, updates
+# CHANGELOG.md, builds, commits and tags. Below 1.0.0 a `feat` bumps the minor
+# version and a `fix` or `perf` the patch. With `major_on_zero` false, a
+# breaking change (`!` or a `BREAKING CHANGE:` footer) bumps the minor too, so
+# 1.0.0 takes a deliberate step.
+version_toml = ["pyproject.toml:project.version"]
+tag_format = "v{version}"
+commit_parser = "conventional"
+commit_message = "chore(release): v{version}"
+allow_zero_version = true
+major_on_zero = false
+build_command = "bash packaging/build_release.sh"
+
+[tool.semantic_release.branches.main]
+match = "main"
+prerelease = false
+
+[tool.semantic_release.changelog]
+mode = "update"
+insertion_flag = "<!-- version list -->"
+exclude_commit_patterns = ['^chore\(release\):']
+
+[tool.semantic_release.changelog.default_templates]
+changelog_file = "CHANGELOG.md"
 
 [tool.ruff]
 line-length = 88
