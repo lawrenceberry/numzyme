@@ -1,5 +1,6 @@
-name: Tests
-# Runs the actual `numzyme` test suite on every pull request.
+name: tests
+# Runs the actual `numzyme` test suite on every pull request and push
+# to main. The runner has no GPU, so the tests that need one skip.
 #
 # LLVM 15 is no longer served by apt.llvm.org for any *current*
 # Ubuntu/Debian codename (its supported window has moved on) --
@@ -13,6 +14,8 @@ name: Tests
 # needed here either.
 
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -23,7 +26,7 @@ jobs:
   test:
     name: Test
     needs: detect-changes
-    if: needs.detect-changes.outputs.tests-relevant == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.detect-changes.outputs.tests-relevant == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     container: debian:trixie
     steps:
@@ -63,6 +66,3 @@ jobs:
 
       - name: Run tests
         run: uv run pytest -v
-
-      - name: Run pre-commit
-        run: uv run pre-commit run --all-files

@@ -170,6 +170,7 @@ def test_enzyme_differentiates_a_module_for_amd_gpus(tmp_path):
         ],
         capture_output=True,
         text=True,
+        check=False,
     )
     get_toolchain.cache_clear()
     assert done.returncode == 0, done.stderr

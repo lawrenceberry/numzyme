@@ -113,6 +113,9 @@ class _ArrayFactory(type):
     Factory class to create Numba data types.
     """
 
+    eltype: type["Number"]
+    ndim: int
+
     def __call__(cls) -> types.abstract.ArrayCompatible:
         """
         Create associated Numba data type.
@@ -142,12 +145,12 @@ class AbstractArray(AbstractType):
         the LLVM representation.
     """
 
-    eltype: Number = Int32
+    eltype: type[Number] = Int32
     ndim: int = 0
     n: int = 0
 
 
-def ArrayND(T: Number, ndim: int):
+def ArrayND(T: type[Number], ndim: int):
     """
     Create a Metaclass for creating array data type.
 
@@ -173,7 +176,7 @@ def ArrayND(T: Number, ndim: int):
     )
 
 
-def Array1D(T: Number):
+def Array1D(T: type[Number]):
     """
     Create a Metaclass for creating one-dimensional array.
 
@@ -192,7 +195,7 @@ def Array1D(T: Number):
     return ArrayND(T, 1)
 
 
-def Array2D(T: Number):
+def Array2D(T: type[Number]):
     """
     Create a Metaclass for creating one-dimensional array.
 

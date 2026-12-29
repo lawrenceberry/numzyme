@@ -37,7 +37,7 @@ _EXPECTED_EXCINFO_TYPE = "{ i8*, i32, i8*, i8*, i32 }**"
 # LLVM textual (bare) type for each numba scalar type. Tuple outputs are
 # fixed-size homogeneous tuples of these scalar types.
 # TODO: expand for other scalar types
-_LLVM_SCALAR_TYPE = {
+_LLVM_SCALAR_TYPE: dict[nb.types.Type, str] = {
     nb.types.float64: "double",
     nb.types.float32: "float",
     nb.types.int32: "i32",
@@ -160,7 +160,10 @@ class ArgSpec:
         int
             `1` for a scalar, `5 + 2*ndim` for an array.
         """
-        return 1 if self.kind == "scalar" else 5 + 2 * self.ndim
+        if self.kind == "scalar":
+            return 1
+        assert self.ndim is not None
+        return 5 + 2 * self.ndim
 
 
 @dataclass(frozen=True)

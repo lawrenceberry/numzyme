@@ -216,6 +216,7 @@ def _array_param_group(prefix: str, spec: ArgSpec) -> list:
     list of tuple of (str, llvmlite.ir.Type)
         Each parameter's name and LLVM type, in order.
     """
+    assert spec.elem_llvm_type is not None and spec.ndim is not None
     elem_ptr = _SCALAR_IR_TYPE[spec.elem_llvm_type].as_pointer()
     params = [
         (f"{prefix}_data", elem_ptr),
@@ -252,6 +253,7 @@ def _argument_params(kernel: LoweredKernel, forward: bool) -> list:
     params = []
     for index, spec in enumerate(kernel.arg_specs):
         if spec.kind == "scalar":
+            assert spec.llvm_type is not None
             arg_type = _SCALAR_IR_TYPE[spec.llvm_type]
             params.append((f"x{index}", arg_type))
             if forward:
@@ -310,6 +312,7 @@ def _marker_args(primal: _Primal, builder, args, forward: bool) -> list:
             data,
             d_data,
         ]
+        assert spec.ndim is not None
         for _ in range(2 * spec.ndim):  # shapes, then strides
             call_args += [builder.load(primal.const), next(args)]
     return call_args
@@ -465,7 +468,7 @@ def _synthesise_vjp(primal: _Primal) -> str:
     scalar_types = [
         _SCALAR_IR_TYPE[spec.llvm_type]
         for spec in primal.kernel.arg_specs
-        if spec.kind == "scalar"
+        if spec.llvm_type is not None  # scalars only
     ]
     if not scalar_types:
         gradient_type = ir.VoidType()

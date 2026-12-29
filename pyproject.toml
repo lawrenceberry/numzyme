@@ -112,24 +112,25 @@ changelog_file = "CHANGELOG.md"
 line-length = 88
 target-version = "py310"
 
-[tool.numpydoc_validation]
-checks = [
-    "all",
-    "ES01",
-    "SA01",
-    "EX01",
-]
-exclude = [
-    '\.__init__$',
-    '\.__call__$',
-    'test_*',
-]
+[tool.ruff.lint]
+# On top of the default `select`, enable imports sorting
+extend-select = ["I"]
+
+[tool.ty.src]
+# The shipped package is what the type check gates, not `tests/`.
+include = ["src/numzyme"]
+
+[tool.ty.rules]
+# numba-cuda-mlir assembles its `cuda` namespace at import time rather than
+# as real submodules, which a static reader cannot see.
+possibly-missing-submodule = "ignore"
 
 [dependency-groups]
 dev = [
     "numba-cuda-mlir[cu12]>=0.5.1,<0.6",
-    "numpydoc>=1.10.0",
     "pre-commit>=4.6.1",
     "pytest>=9.1.1",
     "ruff>=0.16.0",
+    # The type checker that CI and the pre-commit hook run.
+    "ty>=0.0.83",
 ]

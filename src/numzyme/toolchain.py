@@ -225,7 +225,13 @@ def _resolve_system() -> tuple[Toolchain | None, list[str]]:
             f"Enzyme plugin (not found at {enzyme_plugin}; "
             f"override with the {_PLUGIN_PATH_ENV_VAR} env var)"
         )
-    if missing:
+    if (
+        clang is None
+        or llvm_link is None
+        or opt is None
+        or llvm_extract is None
+        or missing
+    ):
         return None, missing
 
     return (

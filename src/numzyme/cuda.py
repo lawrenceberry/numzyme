@@ -107,7 +107,7 @@ class CUDALoweredKernel:
     ir: str
     entry_symbol: str
     arg_types: tuple[object, ...]
-    return_type: object
+    return_type: typing.Any
     compute_capability: tuple[int, int]
     fastmath: bool
 
@@ -259,7 +259,9 @@ def _cuda_imports():
     try:
         from numba_cuda_mlir import cuda, tools, types
         from numba_cuda_mlir._mlir import ir as mlir_ir
-        from numba_cuda_mlir._mlir.passmanager import PassManager
+        from numba_cuda_mlir._mlir.passmanager import (
+            PassManager,  # ty: ignore[unresolved-import]
+        )
         from numba_cuda_mlir.lowering_utilities import context as mlir_context
         from numba_cuda_mlir.mlir_optimization import (
             _call_llvm70_capi,
@@ -2440,6 +2442,7 @@ def build_cuda(
         )
         source_path = enzyme_path
 
+    assert driver is not None  # `stages` is never empty
     enzyme_ir = _sanitize_for_libnvvm(source_path.read_text())
     enzyme_ir = _without_reassociation(enzyme_ir)
     if depth >= _POWER_DEPTH:

@@ -414,7 +414,7 @@ def _cached_transform(transform: Callable) -> functools.cached_property:
     >>> type(_cached_transform(grad)).__name__
     'cached_property'
     """
-    name = transform.__name__
+    name = transform.__name__  # ty: ignore[unresolved-attribute]
 
     def derivative(self):
         """

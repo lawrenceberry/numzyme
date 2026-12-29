@@ -394,6 +394,7 @@ def build(func: Callable, arg_types=None) -> BuiltKernel:
         check=True,
     )
 
+    assert drv.vjp_symbol is not None  # only a forward-only driver lacks it
     meta = {
         "jvp_symbol": drv.jvp_symbol,
         "vjp_symbol": drv.vjp_symbol,

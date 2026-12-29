@@ -35,6 +35,7 @@ import inspect
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import numba as nb
 import numpy as np
@@ -73,6 +74,7 @@ def _array_ctypes_argtypes(spec: ArgSpec) -> list:
     list
         The ctypes types for this argument's flattened parameter group.
     """
+    assert spec.elem_llvm_type is not None and spec.ndim is not None
     elem_ptr = ctypes.POINTER(_CTYPES_SCALAR_TYPE[spec.elem_llvm_type])
     return (
         [elem_ptr, elem_ptr, ctypes.c_int64, ctypes.c_int64]
@@ -139,6 +141,7 @@ def _as_array_args(arr: np.ndarray, spec: ArgSpec):
         raise ValueError(f"expected an ndim={spec.ndim} array, got ndim={arr.ndim}")
     if not arr.flags["C_CONTIGUOUS"]:
         raise ValueError("array arguments must be C-contiguous")
+    assert spec.elem_llvm_type is not None
     elem_ctype = _CTYPES_SCALAR_TYPE[spec.elem_llvm_type]
     data_ptr = arr.ctypes.data_as(ctypes.POINTER(elem_ctype))
     return (
@@ -252,7 +255,7 @@ class Differentiable:
     grad: Callable[..., tuple[float, ...]]
     jvp: Callable[[tuple[float, ...], tuple[float, ...]], float | tuple[float, ...]]
     jacfwd: Callable[..., tuple]
-    vjp: Callable[[tuple[float, ...], object], tuple[float, ...]]
+    vjp: Callable[[tuple[float, ...], float | tuple[float, ...]], tuple]
     jacrev: Callable[..., tuple]
     n_args: int
     n_outputs: int
@@ -324,7 +327,7 @@ def load(built: BuiltKernel) -> Differentiable:
     scalar_ctypes = [
         _CTYPES_SCALAR_TYPE[spec.llvm_type]
         for spec in arg_specs
-        if spec.kind == "scalar"
+        if spec.llvm_type is not None  # scalars only
     ]
     return_ctype = _CTYPES_SCALAR_TYPE[built.return_type]
     has_array = any(spec.kind == "array" for spec in arg_specs)
@@ -411,9 +414,7 @@ def load(built: BuiltKernel) -> Differentiable:
         jvp_fn(*call_args, out)
         return tuple(out)
 
-    def vjp(
-        xs: tuple[float, ...], cotangent: float | tuple[float, ...]
-    ) -> tuple[float, ...]:
+    def vjp(xs: tuple[float, ...], cotangent: float | tuple[float, ...]) -> tuple:
         """
         Compute a reverse-mode vector-Jacobian product.
 
@@ -456,7 +457,7 @@ def load(built: BuiltKernel) -> Differentiable:
             cotangents = (cotangent,)
         else:
             try:
-                cotangents = tuple(cotangent)
+                cotangents = tuple(cotangent)  # ty: ignore[invalid-argument-type]
             except TypeError:
                 raise TypeError(f"expected {m} cotangent values") from None
             if len(cotangents) != m:
@@ -555,7 +556,7 @@ def load(built: BuiltKernel) -> Differentiable:
         scalar_arguments_only("jacfwd")
         if len(xs) != n:
             raise TypeError(f"expected {n} arguments, got {len(xs)}")
-        columns = tuple(jvp(xs, _unit(n, column)) for column in range(n))
+        columns: Any = tuple(jvp(xs, _unit(n, column)) for column in range(n))
         if m == 1:
             return columns
         return tuple(
@@ -766,6 +767,6 @@ def lazy_derivative(func: Callable, mode: str) -> Callable:
             differentiated = by_python_types[key] = _specialization(func, arg_types)
         return getattr(differentiated, mode)(*args)
 
-    derivative.__name__ = f"{mode}_{func.__name__}"
+    derivative.__name__ = f"{mode}_{func.__name__}"  # ty: ignore[unresolved-attribute]
     derivative.__qualname__ = derivative.__name__
     return derivative

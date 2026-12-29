@@ -1,4 +1,15 @@
-# numzyme
+<h1 align="center">numzyme</h1>
+
+<p align="center">
+  <a href="https://github.com/lawrenceberry/numzyme/actions/workflows/tests.yml"><img alt="tests" src="https://github.com/lawrenceberry/numzyme/actions/workflows/tests.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/lawrenceberry/numzyme/actions/workflows/lint.yml"><img alt="lint" src="https://github.com/lawrenceberry/numzyme/actions/workflows/lint.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/lawrenceberry/numzyme/actions/workflows/types.yml"><img alt="types" src="https://github.com/lawrenceberry/numzyme/actions/workflows/types.yml/badge.svg?branch=main"></a>
+  <a href="https://pypi.org/project/numzyme/"><img alt="PyPI" src="https://img.shields.io/pypi/v/numzyme"></a>
+  <a href="https://pypi.org/project/numzyme/"><img alt="Downloads" src="https://img.shields.io/pypi/dm/numzyme"></a>
+  <a href="https://pypi.org/project/numzyme/"><img alt="Python" src="https://img.shields.io/pypi/pyversions/numzyme"></a>
+  <a href="https://www.conventionalcommits.org/en/v1.0.0/"><img alt="Conventional Commits" src="https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white"></a>
+  <a href="LICENSE"><img alt="License: Apache 2.0 with LLVM Exceptions" src="https://img.shields.io/badge/License-Apache%202.0%20with%20LLVM%20Exceptions-blue.svg"></a>
+</p>
 
 numzyme is a fork of the [numba-enzyme](https://github.com/EnzymeAD/numba-enzyme)
 project, which Qruise GmbH originally developed and released under the Apache
@@ -407,6 +418,14 @@ the complete suite directly:
 
 ```bash
 uv run pytest
+```
+
+Install the pre-commit hooks once. They then run ruff and ty on every commit
+and check that its message follows
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+
+```bash
+uv run pre-commit install
 ```
 
 ### Scope
